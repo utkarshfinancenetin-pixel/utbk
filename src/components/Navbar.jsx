@@ -1,8 +1,15 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, PhoneCall, Mail, ShieldCheck, ArrowRight } from 'lucide-react';
-import logoSvg from '../assets/logo.svg';
-import './Navbar.css';
+import React, { useState, useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
+import {
+  Menu,
+  X,
+  PhoneCall,
+  Mail,
+  ShieldCheck,
+  ArrowRight,
+} from "lucide-react";
+import logoSvg from "../assets/logo.svg";
+import "./Navbar.css";
 
 const Navbar = () => {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -13,8 +20,8 @@ const Navbar = () => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 15);
     };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   // Close mobile menu on route change
@@ -23,14 +30,14 @@ const Navbar = () => {
   }, [location]);
 
   const navLinks = [
-    { name: 'Home', path: '/' },
-    { name: 'About Us', path: '/about-us' },
-    { name: 'Personal Loan', path: '/personal-loan' },
-    { name: 'Home Loan', path: '/home-loan' },
-    { name: 'Business Loan', path: '/business-loan' },
-    { name: 'MSME Loan', path: '/msme-loan' },
-    { name: 'EMI Calculator', path: '/emi-calculator' },
-    { name: 'Contact Us', path: '/contact-us' },
+    { name: "Home", path: "/" },
+    { name: "About Us", path: "/about-us" },
+    { name: "Personal Loan", path: "/personal-loan" },
+    { name: "Home Loan", path: "/home-loan" },
+    { name: "Business Loan", path: "/business-loan" },
+    { name: "MSME Loan", path: "/msme-loan" },
+    { name: "EMI Calculator", path: "/emi-calculator" },
+    { name: "Contact Us", path: "/contact-us" },
   ];
 
   return (
@@ -46,7 +53,9 @@ const Navbar = () => {
             </span>
             <span className="top-item hide-mobile">
               <Mail size={12} className="top-icon" />
-              <a href="mailto:support@utkarshfinance.in">support@utkarshfinance.in</a>
+              <a href="mailto:support@utkarshfinance.net">
+                support@utkarshfinance.net
+              </a>
             </span>
           </div>
           <div className="top-bar-right">
@@ -55,7 +64,9 @@ const Navbar = () => {
             </span>
             <span className="top-badge">
               <ShieldCheck size={12} />
-              <span className="badge-text-full">RBI Registered Financial Institution</span>
+              <span className="badge-text-full">
+                RBI Registered Financial Institution
+              </span>
               <span className="badge-text-short">RBI Registered</span>
             </span>
           </div>
@@ -63,36 +74,47 @@ const Navbar = () => {
       </div>
 
       {/* Main Navbar */}
-      <nav className={`navbar ${isScrolled ? 'scrolled' : ''}`}>
+      <nav className={`navbar ${isScrolled ? "scrolled" : ""}`}>
         <div className="container header-container navbar-container">
-          <Link to="/" className="logo-container" aria-label="Utkarsh Finance Home">
-            <img src={logoSvg} alt="Utkarsh Finance Logo" className="logo-img" />
+          <Link
+            to="/"
+            className="logo-container"
+            aria-label="Utkarsh Finance Home"
+          >
+            <img
+              src={logoSvg}
+              alt="Utkarsh Finance Logo"
+              className="logo-img"
+            />
           </Link>
 
           <div className="desktop-menu">
             <ul className="nav-links">
               {navLinks.map((link, index) => (
                 <li key={index} className="nav-item">
-                  <Link 
-                    to={link.path} 
-                    className={`nav-link ${location.pathname === link.path ? 'active' : ''}`}
+                  <Link
+                    to={link.path}
+                    className={`nav-link ${location.pathname === link.path ? "active" : ""}`}
                   >
                     {link.name}
                   </Link>
                 </li>
               ))}
             </ul>
-            
+
             <div className="nav-actions">
-              <Link to="/online-loan-apply" className="btn btn-secondary apply-btn">
+              <Link
+                to="/online-loan-apply"
+                className="btn btn-secondary apply-btn"
+              >
                 Apply Loan <ArrowRight size={15} />
               </Link>
             </div>
           </div>
 
           <div className="mobile-menu-toggle">
-            <button 
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} 
+            <button
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               aria-label="Toggle mobile menu"
               className="menu-button"
             >
@@ -102,24 +124,29 @@ const Navbar = () => {
         </div>
 
         {/* Mobile Menu */}
-        <div className={`mobile-menu ${isMobileMenuOpen ? 'open' : ''}`}>
+        <div className={`mobile-menu ${isMobileMenuOpen ? "open" : ""}`}>
           <div className="mobile-top-info">
-            <p><strong>Utkarsh Finance</strong> | आपकी उम्मीद का फाइनेंस</p>
-            <p>Mob: +91 8958623532 | support@utkarshfinance.in</p>
+            <p>
+              <strong>Utkarsh Finance</strong> | आपकी उम्मीद का फाइनेंस
+            </p>
+            <p>Mob: +91 8958623532 | support@utkarshfinance.net</p>
           </div>
           <ul className="mobile-nav-links">
             {navLinks.map((link, index) => (
               <li key={index}>
-                <Link 
-                  to={link.path} 
-                  className={`mobile-nav-link ${location.pathname === link.path ? 'active' : ''}`}
+                <Link
+                  to={link.path}
+                  className={`mobile-nav-link ${location.pathname === link.path ? "active" : ""}`}
                 >
                   {link.name}
                 </Link>
               </li>
             ))}
             <li className="mt-4">
-              <Link to="/online-loan-apply" className="btn btn-secondary w-full">
+              <Link
+                to="/online-loan-apply"
+                className="btn btn-secondary w-full"
+              >
                 Apply for Loan Now <ArrowRight size={16} />
               </Link>
             </li>
