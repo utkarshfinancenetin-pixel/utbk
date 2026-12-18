@@ -7,7 +7,6 @@ import {
   Sparkles,
   PhoneCall,
   AlertCircle,
-  AlertTriangle,
   Copy,
   Check,
   Printer,

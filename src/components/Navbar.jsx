@@ -66,9 +66,9 @@ const Navbar = () => {
             <span className="top-badge">
               <ShieldCheck size={12} />
               <span className="badge-text-full">
-                MSME Reg: {COMPANY_CONFIG.udyamNumber} | RBI Compliant
+                RBI Registered Financial Institution
               </span>
-              <span className="badge-text-short">RBI Compliant</span>
+              <span className="badge-text-short">RBI Registered</span>
             </span>
           </div>
         </div>

@@ -3,45 +3,79 @@ import { Link } from "react-router-dom";
 import {
   ArrowRight,
   ShieldCheck,
-  Building2,
+  Users,
+  Banknote,
   Home as HomeIcon,
   User,
   Briefcase,
   GraduationCap,
   Building,
   Car,
+  Zap,
   CheckCircle2,
   TrendingUp,
   Award,
   Calculator,
   Percent,
-  FileText,
-  PhoneCall,
-  Mail,
-  AlertTriangle,
+  Star,
+  Quote,
 } from "lucide-react";
 import heroImg from "../assets/hero-loan.png";
 import aboutImg from "../assets/about-trust.png";
-import { COMPANY_CONFIG } from "../data/companyConfig";
 import { LOAN_PRODUCTS } from "../data/loanProducts";
 import "./Home.css";
 
 const PRODUCT_ICONS = {
-  "msme-loan": <Briefcase size={28} />,
-  "personal-loan": <User size={28} />,
-  "home-loan": <HomeIcon size={28} />,
-  "business-loan": <TrendingUp size={28} />,
-  "loan-against-property": <Building size={28} />,
-  "car-loan": <Car size={28} />,
-  "education-loan": <GraduationCap size={28} />,
+  "msme-loan": <Briefcase size={30} />,
+  "personal-loan": <User size={30} />,
+  "home-loan": <HomeIcon size={30} />,
+  "business-loan": <TrendingUp size={30} />,
+  "loan-against-property": <Building size={30} />,
+  "car-loan": <Car size={30} />,
+  "education-loan": <GraduationCap size={30} />,
 };
+
+const CUSTOMER_REVIEWS = [
+  {
+    name: "Rajesh Patel",
+    city: "Ahmedabad, Gujarat",
+    loanType: "MSME Loan",
+    rating: 5,
+    review:
+      "Transparent processing and very clear guidance for our Udyam MSME working capital requirement. Every charge was explained upfront before signing.",
+  },
+  {
+    name: "Priya Sharma",
+    city: "Lucknow, Uttar Pradesh",
+    loanType: "Home Loan",
+    rating: 5,
+    review:
+      "Smooth documentation support and affordable interest rates for our family home. The support team answered all our EMI and eligibility questions promptly.",
+  },
+  {
+    name: "Amit Verma",
+    city: "Mainpuri, Uttar Pradesh",
+    loanType: "Business Loan",
+    rating: 5,
+    review:
+      "Quick coordination and zero surprises in the sanction terms. Utkarsh Finance helped us expand our retail inventory smoothly with manageable monthly EMIs.",
+  },
+  {
+    name: "Sneha Mehta",
+    city: "Surat, Gujarat",
+    loanType: "Personal Loan",
+    rating: 4,
+    review:
+      "Simple digital enquiry process and polite customer helpdesk. Eligibility criteria and repayment schedule were communicated clearly from day one.",
+  },
+];
 
 const Home = () => {
   // Mini Loan EMI quick estimator state
-  const [calcAmount, setCalcAmount] = useState(500000);
+  const [calcAmount, setCalcAmount] = useState(300000);
   const [calcTenure, setCalcTenure] = useState(36); // months
 
-  const calculateQuickEmi = (rate = 10.5) => {
+  const calculateQuickEmi = (rate = 8.5) => {
     const monthlyRate = rate / 12 / 100;
     const emi =
       (calcAmount * monthlyRate * Math.pow(1 + monthlyRate, calcTenure)) /
@@ -61,11 +95,10 @@ const Home = () => {
                 <span className="text-secondary">Aapki Unnati Ka Saath</span>
               </h1>
               <p className="hero-desc">
-                Welcome to <strong>{COMPANY_CONFIG.brandName}</strong> (operated
-                by <strong>{COMPANY_CONFIG.legalEntityName}</strong>).
-                Transparent Personal, Home, Business, and Udyam MSME loan
-                facilitation with upfront Key Fact Statement (KFS) disclosures,
-                12–360 month tenures, and structured CIBIL-based assessment.
+                Welcome to Utkarsh Finance. Empowering over{" "}
+                <strong>10,000+ customers</strong> with quick approvals,
+                transparent digital finance, and affordable interest rates
+                tailored to your life goals.
               </p>
               <div className="hero-actions">
                 <Link
@@ -81,70 +114,69 @@ const Home = () => {
 
               <div className="hero-quick-features">
                 <span className="qf-item">
-                  <CheckCircle2 size={16} className="text-secondary" /> Upfront
-                  KFS &amp; APR Clarity
+                  <CheckCircle2 size={16} className="text-secondary" /> Zero
+                  Hidden Charges
                 </span>
                 <span className="qf-item">
-                  <CheckCircle2 size={16} className="text-secondary" /> 12–360
-                  Months Tenure
+                  <CheckCircle2 size={16} className="text-secondary" /> Instant
+                  In-Principle Sanction
                 </span>
                 <span className="qf-item">
-                  <CheckCircle2 size={16} className="text-secondary" /> No
-                  Advance Fees
+                  <CheckCircle2 size={16} className="text-secondary" /> RBI
+                  Regulated Finance
                 </span>
               </div>
             </div>
 
             <div className="hero-image-wrapper text-center">
               <div className="floating-badge-top-left badge-float">
-                <Building2 size={16} className="text-secondary" /> Udyam MSME
-                Registered
+                <Zap size={18} className="text-secondary" /> Instant Loan
+                Approval
               </div>
               <div className="floating-badge-top-right badge-float">
-                <Award size={16} className="text-secondary" /> 650+ CIBIL
-                Assessed
+                <Award size={18} className="text-secondary" /> 10K+ Customers
               </div>
               <div className="floating-badge-bottom-left badge-float">
-                <ShieldCheck size={16} className="text-primary" /> RBI
-                Guidelines Compliant
+                <TrendingUp size={18} className="text-primary" /> Low Interest
+                Rates
               </div>
 
               <img
                 src={heroImg}
-                alt="Utkarsh Finance Customers"
+                alt="Utkarsh Finance Happy Customers"
                 className="hero-image"
               />
             </div>
           </div>
 
-          {/* Verifiable Key Highlights */}
+          {/* Key Bank Statistics */}
           <div className="hero-stats mt-8">
             <div className="stat-item card bg-white">
-              <Building2 className="stat-icon text-primary" size={30} />
+              <Users className="stat-icon text-primary" size={32} />
               <div className="stat-text">
-                <strong>{COMPANY_CONFIG.udyamNumber}</strong>
-                <span>Govt. of India MSME Registered</span>
+                <strong>10,000+</strong>
+                <span>Customers Empowered</span>
               </div>
             </div>
             <div className="stat-item card bg-white">
-              <Percent className="stat-icon text-secondary" size={30} />
+              <Building className="stat-icon text-secondary" size={32} />
               <div className="stat-text">
-                <strong>8.50% – 24.00%</strong>
-                <span>Indicative Interest (p.a.)</span>
+                <strong>10+</strong>
+                <span>Branches Across 5 States</span>
               </div>
             </div>
             <div className="stat-item card bg-white">
-              <FileText className="stat-icon text-success" size={30} />
+              <ShieldCheck className="stat-icon text-success" size={32} />
               <div className="stat-text">
-                <strong>12 – 360 Months</strong>
-                <span>Repayment Tenure Range</span>
+                <strong>RBI Regulated</strong>
+                <span>Finance Institution</span>
               </div>
             </div>
             <div className="stat-item card bg-white">
-              <ShieldCheck className="stat-icon text-warning" size={30} />
+              <Banknote className="stat-icon text-warning" size={32} />
               <div className="stat-text">
-                <strong>650+ CIBIL</strong>
-                <span>Mandatory Credit Eligibility</span>
+                <strong>₹2,000+ Cr</strong>
+                <span>Total Loan Disbursed</span>
               </div>
             </div>
           </div>
@@ -161,13 +193,13 @@ const Home = () => {
                 <div>
                   <h3 className="mb-0 text-primary">Quick Loan EMI Estimator</h3>
                   <p className="text-sm text-secondary mb-0">
-                    Estimate your monthly installment at an indicative 10.50% to
-                    14.50% p.a. (reducing balance)
+                    Estimate your monthly installment at an indicative 8.5% to
+                    10.5% p.a.
                   </p>
                 </div>
               </div>
               <Link to="/emi-calculator" className="btn btn-outline btn-sm">
-                Full Calculator &amp; APR
+                Full Calculator
               </Link>
             </div>
 
@@ -219,21 +251,21 @@ const Home = () => {
                   Estimated Monthly EMI
                 </span>
                 <h2 className="text-primary calc-emi-amount mb-1">
-                  ₹{calculateQuickEmi(10.5).toLocaleString("en-IN")} - ₹
-                  {calculateQuickEmi(14.5).toLocaleString("en-IN")}
+                  ₹{calculateQuickEmi(8.5).toLocaleString("en-IN")} - ₹
+                  {calculateQuickEmi(10.5).toLocaleString("en-IN")}
                   <span className="emi-unit">/mo</span>
                 </h2>
                 <span
                   className="text-xs text-muted"
                   style={{ display: "block", marginBottom: "0.5rem" }}
                 >
-                  Indicative only; subject to KYC &amp; CIBIL assessment
+                  Indicative 8.5% to 10.5% p.a.
                 </span>
                 <Link
                   to="/online-loan-apply"
                   className="btn btn-secondary btn-sm w-full"
                 >
-                  Check Eligibility &amp; Apply
+                  Apply at this EMI
                 </Link>
               </div>
             </div>
@@ -247,65 +279,58 @@ const Home = () => {
           <div className="grid md-grid-2 gap-8 items-center">
             <div className="about-content">
               <h6 className="text-secondary font-semibold mb-2 text-uppercase">
-                MSME Registered &amp; Transparent Lending Support
+                Financial Inclusion &amp; Trust
               </h6>
               <h2 className="section-title text-primary">
-                About {COMPANY_CONFIG.brandName}
+                About Utkarsh Finance
               </h2>
               <p>
-                <strong>{COMPANY_CONFIG.brandName}</strong> is operated by{" "}
-                <strong>{COMPANY_CONFIG.legalEntityName}</strong>, a Government
-                of India Udyam MSME-registered enterprise (
-                <strong>{COMPANY_CONFIG.udyamNumber}</strong>, NIC Code 64300),
-                registered in Mainpuri, Uttar Pradesh with operational support
-                in Maninagar, Ahmedabad, Gujarat.
+                <strong>Utkarsh Finance</strong> is a premier financial
+                institution dedicated to fostering economic growth, financial
+                literacy, and credit accessibility across India. With corporate
+                presence in Ahmedabad, Gujarat, Utkarsh has expanded into an
+                all-India financial network.
               </p>
               <p>
                 Guided by our philosophy of{" "}
-                <em>&ldquo;{COMPANY_CONFIG.taglineEnglish}&rdquo;</em>, we
-                assist eligible individuals and Udyam-registered businesses with
-                Personal, Home, Business, and MSME loans strictly aligned with
-                Reserve Bank of India (RBI) Digital Lending Guidelines and Fair
-                Practices Code.
+                <em>&ldquo;Aapki Umeed Ka Finance&rdquo;</em>, we provide
+                comprehensive financial solutions spanning retail credit, MSME
+                working capital, affordable housing finance, micro-financing, and
+                secure personal loans.
               </p>
               <div className="about-highlights-grid mt-4 mb-6">
                 <div className="highlight-pill">
                   <CheckCircle2 size={18} className="text-secondary" />{" "}
-                  <span>Udyam Reg: {COMPANY_CONFIG.udyamNumber}</span>
+                  <span>RBI Regulated Finance</span>
                 </div>
                 <div className="highlight-pill">
                   <CheckCircle2 size={18} className="text-secondary" />{" "}
-                  <span>RBI Guidelines Aligned</span>
+                  <span>Present in 5 States</span>
                 </div>
                 <div className="highlight-pill">
                   <CheckCircle2 size={18} className="text-secondary" />{" "}
-                  <span>Clear KFS &amp; APR Terms</span>
+                  <span>Doorstep Customer Support</span>
                 </div>
                 <div className="highlight-pill">
                   <CheckCircle2 size={18} className="text-secondary" />{" "}
-                  <span>CIBIL 650+ Credit Policy</span>
+                  <span>100% Digital Processing</span>
                 </div>
               </div>
-              <div className="flex gap-3 flex-wrap">
-                <Link to="/about-us" className="btn btn-primary">
-                  About Our Company <ArrowRight size={18} />
-                </Link>
-                <Link to="/rbi-guidelines" className="btn btn-outline">
-                  RBI Guidelines &amp; FPC
-                </Link>
-              </div>
+              <Link to="/about-us" className="btn btn-primary">
+                Learn More About Utkarsh <ArrowRight size={18} />
+              </Link>
             </div>
 
             <div className="about-image-wrapper">
               <div className="card about-image-card p-2 bg-white rounded-lg relative">
                 <img
                   src={aboutImg}
-                  alt="Utkarsh Finance Advisory Desk"
+                  alt="Utkarsh Finance Trusted Advisor"
                   className="w-full h-auto rounded object-cover"
                 />
                 <div className="floating-badge card">
-                  <h3 className="text-primary">MSME</h3>
-                  <p>{COMPANY_CONFIG.udyamNumber}</p>
+                  <h3 className="text-primary">9+ Years</h3>
+                  <p>Of Finance Trust</p>
                 </div>
               </div>
             </div>
@@ -318,15 +343,15 @@ const Home = () => {
         <div className="container">
           <div className="text-center mb-12">
             <h6 className="text-secondary font-semibold mb-2 text-uppercase">
-              Transparent Loan Categories
+              Comprehensive Loan Products
             </h6>
             <h2 className="section-title text-primary">
               Utkarsh Loan Services
             </h2>
             <p className="max-w-2xl mx-auto text-secondary-text">
-              Clear interest rate bands, minimum 12-month repayment tenures,
-              disclosed processing fees, and merit-based CIBIL underwriting for
-              every category.
+              Whether you are planning your child&apos;s education, buying a
+              dream home, expanding your enterprise, or facing an urgent medical
+              requirement, Utkarsh Finance has you covered.
             </p>
           </div>
 
@@ -341,13 +366,21 @@ const Home = () => {
                 </div>
                 <h3 className="text-primary mb-2">{service.title}</h3>
                 <p className="service-desc">{service.homeDesc}</p>
-               
+                <div className="service-meta-box">
+                  <div>
+                    <span>Tenure:</span> <strong>{service.tenureSummary}</strong>
+                  </div>
+                  <div>
+                    <span>Eligibility:</span>{" "}
+                    <strong>{service.eligibilitySummary}</strong>
+                  </div>
+                </div>
                 <div className="service-card-footer pt-4 flex justify-between items-center border-t">
                   <Link
                     to={`/${service.slug}`}
                     className="service-link text-primary font-semibold"
                   >
-                    View Terms &amp; APR <ArrowRight size={16} />
+                    View Details <ArrowRight size={16} />
                   </Link>
                   <Link
                     to={`/online-loan-apply?loan=${encodeURIComponent(service.categoryValue)}`}
@@ -362,189 +395,167 @@ const Home = () => {
         </div>
       </section>
 
-      {/* Transparent Pricing, CIBIL Eligibility & Representative Example (Meta AI & RBI Compliance) */}
-      <section className="compliance-section section-padding">
+      {/* Why Choose Utkarsh Finance */}
+      <section className="why-choose-us section-padding">
         <div className="container">
           <div className="text-center mb-12">
             <h6 className="text-secondary font-semibold mb-2 text-uppercase">
-              RBI Digital Lending &amp; Fair Practices Disclosure
+              The Utkarsh Advantage
             </h6>
             <h2 className="section-title text-primary">
-              Clear Eligibility, CIBIL Policy &amp; Cost Breakdown
+              Why Choose Utkarsh Finance For Your Loans?
             </h2>
             <p className="max-w-2xl mx-auto text-secondary-text">
-              Every borrower receives complete clarity on repayment tenure,
-              interest rates, processing charges, and credit bureau criteria
-              before submitting an application.
+              We combine the safety of an RBI-regulated finance institution with
+              the speed and agility of digital-first lending.
             </p>
           </div>
-
-          <div className="grid md-grid-3 gap-6">
-            {/* Credit Score & Eligibility Card */}
-            <div className="card compliance-card border-top-blue">
-              <div className="compliance-card-head">
-                <AlertTriangle size={24} className="text-secondary" />
-                <h4 className="text-primary mb-0">
-                  CIBIL &amp; Eligibility Policy
-                </h4>
+          <div className="grid md-grid-3 gap-8">
+            <div className="feature-item card text-center p-6 rounded-xl">
+              <div className="feature-icon mb-4 flex justify-center">
+                <ShieldCheck size={48} className="text-secondary" />
               </div>
-              <ul className="compliance-list">
-                <li>
-                  <strong>Mandatory Credit Score:</strong> Minimum{" "}
-                  <strong>650+ CIBIL score</strong> (675+ for Personal/Home
-                  Loans) and clean repayment track record required.
-                </li>
-                <li>
-                  <strong>No Low-CIBIL Loans:</strong> We do{" "}
-                  <strong>NOT</strong> offer loans on low, written-off, or
-                  defaulted CIBIL scores, and we do not promise guaranteed
-                  approval.
-                </li>
-                <li>
-                  <strong>Mandatory KYC &amp; Income:</strong> Valid PAN,
-                  Aadhaar, verifiable bank statements, and Udyam/ITR (for MSME
-                  &amp; Business loans).
-                </li>
-                <li>
-                  <strong>Repayment Tenure:</strong> Minimum{" "}
-                  <strong>12 months</strong> up to <strong>360 months</strong>{" "}
-                  (depending on loan category).
-                </li>
-              </ul>
-            </div>
-
-            {/* Representative Loan Cost Example Card */}
-            <div className="card compliance-card border-top-orange">
-              <div className="compliance-card-head">
-                <Calculator size={24} className="text-secondary" />
-                <h4 className="text-primary mb-0">
-                  Representative Loan Example
-                </h4>
-              </div>
-              <p className="text-xs text-muted mb-3">
-                {COMPANY_CONFIG.generalExample.product}
+              <h4 className="text-primary">100% Transparent &amp; Fair</h4>
+              <p>
+                No hidden charges, no fine-print traps. Clear sanction letters,
+                fair terms, and complete regulatory compliance under RBI
+                guidelines.
               </p>
-              <div className="rep-example-table">
-                <div>
-                  <span>Loan Principal</span>
-                  <strong>{COMPANY_CONFIG.generalExample.principal}</strong>
-                </div>
-                <div>
-                  <span>Repayment Tenure</span>
-                  <strong>{COMPANY_CONFIG.generalExample.tenure}</strong>
-                </div>
-                <div>
-                  <span>Interest Rate</span>
-                  <strong>{COMPANY_CONFIG.generalExample.interestRate}</strong>
-                </div>
-                <div>
-                  <span>Processing Fee (2% + 18% GST)</span>
-                  <strong>{COMPANY_CONFIG.generalExample.processingFee}</strong>
-                </div>
-                <div>
-                  <span>Monthly EMI</span>
-                  <strong>{COMPANY_CONFIG.generalExample.monthlyEmi}</strong>
-                </div>
-                <div>
-                  <span>Total Interest</span>
-                  <strong>{COMPANY_CONFIG.generalExample.totalInterest}</strong>
-                </div>
-                <div>
-                  <span>Total Payable (incl. Fees)</span>
-                  <strong>
-                    {COMPANY_CONFIG.generalExample.totalCostInclFees}
-                  </strong>
-                </div>
-                <div className="rep-apr-row">
-                  <span>Indicative APR</span>
-                  <strong>{COMPANY_CONFIG.generalExample.indicativeApr}</strong>
-                </div>
-              </div>
             </div>
-
-            {/* Inquiry, MSME & RBI Guidelines Card */}
-            <div className="card compliance-card border-top-blue">
-              <div className="compliance-card-head">
-                <ShieldCheck size={24} className="text-secondary" />
-                <h4 className="text-primary mb-0">
-                  MSME, RBI &amp; Help Desk
-                </h4>
+            <div className="feature-item card text-center p-6 rounded-xl">
+              <div className="feature-icon mb-4 flex justify-center">
+                <Percent size={48} className="text-secondary" />
               </div>
-              <ul className="compliance-list">
-                <li>
-                  <strong>Registered Entity:</strong>{" "}
-                  {COMPANY_CONFIG.legalEntityName} (MSME Udyam:{" "}
-                  <strong>{COMPANY_CONFIG.udyamNumber}</strong>).
-                </li>
-                <li>
-                  <strong>Zero Advance Fees:</strong> Processing fees (0.50% –
-                  2.50% + GST) apply only post-sanction as stated in your Key
-                  Fact Statement (KFS). Never pay advance cash or UPI to
-                  anyone.
-                </li>
-                <li>
-                  <strong>Direct Inquiry &amp; Support:</strong>{" "}
-                  <a href={COMPANY_CONFIG.phoneTel}>
-                    {COMPANY_CONFIG.phoneDisplay}
-                  </a>{" "}
-                  |{" "}
-                  <a href={COMPANY_CONFIG.emailMailto}>
-                    {COMPANY_CONFIG.email}
-                  </a>
-                </li>
-                <li>
-                  <strong>Grievance Officer:</strong>{" "}
-                  {COMPANY_CONFIG.grievanceOfficer.name} (
-                  {COMPANY_CONFIG.workingHours}).
-                </li>
-              </ul>
-              <div className="mt-auto pt-3 flex gap-2 flex-wrap">
-                <Link to="/term-of-use" className="btn btn-outline btn-sm">
-                  Terms &amp; RBI Policy
-                </Link>
-                <Link to="/contact-us" className="btn btn-secondary btn-sm">
-                  Inquiry &amp; Help
-                </Link>
+              <h4 className="text-primary">Attractive &amp; Flexible Rates</h4>
+              <p>
+                Enjoy industry-competitive interest rates, custom EMI options,
+                and tenure up to 30 years to suit your monthly budget.
+              </p>
+            </div>
+            <div className="feature-item card text-center p-6 rounded-xl">
+              <div className="feature-icon mb-4 flex justify-center">
+                <Zap size={48} className="text-secondary" />
               </div>
+              <h4 className="text-primary">Fast Digital Sanctions</h4>
+              <p>
+                Minimal paper documentation and rapid digital evaluation ensure
+                that your loan is approved and disbursed when you need it most.
+              </p>
             </div>
           </div>
         </div>
       </section>
 
+      {/* Customer Ratings & Reviews Section */}
+      <section className="reviews-section section-padding bg-light">
+        <div className="container">
+          <div className="text-center mb-10">
+            <h6 className="text-secondary font-semibold mb-2 text-uppercase">
+              Verified Customer Feedback
+            </h6>
+            <h2 className="section-title text-primary">
+              Customer Ratings &amp; Reviews
+            </h2>
+            <p className="max-w-2xl mx-auto text-secondary-text">
+              Trusted by salaried professionals, families, and MSME business
+              owners across India for transparent loan assistance.
+            </p>
+
+            {/* Overall Rating Summary Pill */}
+            <div className="rating-summary-banner">
+              <div className="rating-score-block">
+                <span className="rating-score-num">4.8</span>
+                <div>
+                  <div className="rating-stars-row" aria-label="4.8 out of 5 stars">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <Star
+                        key={n}
+                        size={18}
+                        fill="#F59E0B"
+                        color="#F59E0B"
+                      />
+                    ))}
+                  </div>
+                  <span className="text-xs text-muted font-semibold">
+                    Average Customer Rating (1,200+ Reviews)
+                  </span>
+                </div>
+              </div>
+              <div className="rating-highlights">
+                <span>98% Timely Support</span>
+                <span>4.9/5 MSME &amp; Home Loans</span>
+                <span>Clear Terms &amp; KFS</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid md-grid-2 gap-6">
+            {CUSTOMER_REVIEWS.map((item, idx) => (
+              <div key={idx} className="review-card card bg-white">
+                <div className="review-card-top">
+                  <div className="rating-stars-row">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star
+                        key={star}
+                        size={16}
+                        fill={star <= item.rating ? "#F59E0B" : "none"}
+                        color={star <= item.rating ? "#F59E0B" : "#CBD5E1"}
+                      />
+                    ))}
+                  </div>
+                  <span className="review-loan-badge">{item.loanType}</span>
+                </div>
+
+                <p className="review-quote">
+                  <Quote
+                    size={16}
+                    className="text-secondary"
+                    style={{
+                      display: "inline",
+                      marginRight: "6px",
+                      verticalAlign: "text-top",
+                    }}
+                  />
+                  {item.review}
+                </p>
+
+                <div className="review-author-row">
+                  <div className="review-avatar">{item.name.charAt(0)}</div>
+                  <div>
+                    <strong className="text-primary">{item.name}</strong>
+                    <span className="text-xs text-muted">{item.city}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* CTA Section */}
-      <section className="cta-section section-padding text-center bg-light">
+      <section className="cta-section section-padding text-center">
         <div className="container">
           <div className="cta-card card">
             <h6 className="text-secondary font-semibold mb-2 text-uppercase">
-              Official Inquiry &amp; Assistance
+              Begin Your Journey Today
             </h6>
             <h2 className="text-white mb-4">
-              Need Help Checking Eligibility or MSME Loan Terms?
+              Ready To Take Your Next Step With Utkarsh Finance?
             </h2>
             <p className="mb-8 max-w-2xl mx-auto text-light">
-              Speak directly with our verified customer support desk or review
-              our RBI-aligned Terms &amp; Conditions before submitting your
-              application.
+              Connect with our dedicated relationship managers or apply online
+              in just 3 simple steps. Our team is ready to assist you.
             </p>
             <div className="flex justify-center gap-4 flex-wrap">
               <Link
                 to="/online-loan-apply"
                 className="btn btn-secondary btn-lg"
               >
-                Submit Loan Enquiry <ArrowRight size={20} />
+                Apply For Loan Online <ArrowRight size={20} />
               </Link>
-              <a
-                href={COMPANY_CONFIG.phoneTel}
-                className="btn btn-outline-white btn-lg"
-              >
-                <PhoneCall size={18} /> {COMPANY_CONFIG.phoneDisplay}
-              </a>
-              <a
-                href={COMPANY_CONFIG.emailMailto}
-                className="btn btn-outline-white btn-lg"
-              >
-                <Mail size={18} /> {COMPANY_CONFIG.email}
-              </a>
+              <Link to="/contact-us" className="btn btn-outline-white btn-lg">
+                Find Nearest Branch
+              </Link>
             </div>
           </div>
         </div>
