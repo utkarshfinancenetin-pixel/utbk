@@ -3,43 +3,43 @@ import { useParams, Link } from "react-router-dom";
 import {
   ArrowRight,
   CheckCircle2,
-  Calculator,
   MapPin,
-  Mail,
   Phone,
-  Clock,
-  ShieldCheck,
-  FileText,
   Send,
-  Building,
-  Award,
+  Building2,
   AlertCircle,
+  AlertTriangle,
+  Calculator,
+  UserCheck,
 } from "lucide-react";
 import { submitContactEnquiryData } from "../services/sheetService";
 import { validateContactEnquiry } from "../utils/validation";
+import { COMPANY_CONFIG } from "../data/companyConfig";
+import { LOAN_PRODUCTS, LOAN_PRODUCTS_BY_SLUG } from "../data/loanProducts";
+import PolicyPages from "../components/PolicyPages";
 import "./LoanDetails.css";
+
+const POLICY_SLUGS = [
+  "privacy-policy",
+  "term-of-use",
+  "terms-and-conditions",
+  "cookie-policy",
+  "rbi-guidelines",
+];
 
 const LoanDetails = () => {
   const { loanType } = useParams();
 
-  // Format the URL parameter to a readable title
-  const title = loanType
-    ? loanType
-        .split("-")
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(" ")
-    : "Loan Details";
-
   const isCalculator = loanType === "emi-calculator";
   const isContact = loanType === "contact-us";
-  const isPolicy = ["privacy-policy", "term-of-use", "cookie-policy"].includes(
-    loanType,
-  );
+  const isPolicy = POLICY_SLUGS.includes(loanType);
+  const product = LOAN_PRODUCTS_BY_SLUG[loanType];
 
   // State for Full EMI Calculator
   const [emiAmount, setEmiAmount] = useState(500000);
-  const [emiRate, setEmiRate] = useState(8.5);
-  const [emiTenureYears, setEmiTenureYears] = useState(5);
+  const [emiRate, setEmiRate] = useState(12.0);
+  const [emiTenureYears, setEmiTenureYears] = useState(3);
+  const [procFeePct, setProcFeePct] = useState(2.0);
 
   const calculateFullEmi = () => {
     const monthlyRate = emiRate / 12 / 100;
@@ -47,13 +47,21 @@ const LoanDetails = () => {
     const emi =
       (emiAmount * monthlyRate * Math.pow(1 + monthlyRate, totalMonths)) /
       (Math.pow(1 + monthlyRate, totalMonths) - 1);
-    const totalPayment = emi * totalMonths;
+    const monthlyEmi = Math.round(emi);
+    const totalPayment = monthlyEmi * totalMonths;
     const totalInterest = totalPayment - emiAmount;
+    const processingFee = Math.round((emiAmount * procFeePct) / 100);
+    const gstOnFee = Math.round(processingFee * 0.18);
+    const totalCostInclFees = totalPayment + processingFee + gstOnFee;
 
     return {
-      monthlyEmi: Math.round(emi),
-      totalInterest: Math.round(totalInterest),
-      totalPayment: Math.round(totalPayment),
+      monthlyEmi,
+      totalInterest,
+      totalPayment,
+      processingFee,
+      gstOnFee,
+      totalFeeInclGst: processingFee + gstOnFee,
+      totalCostInclFees,
     };
   };
 
@@ -73,7 +81,6 @@ const LoanDetails = () => {
 
   const handleContactChange = (field, value) => {
     let val = value;
-    // Strict numeric restriction and 10-digit maximum for phone
     if (field === "phone") {
       val = value.replace(/\D/g, "").slice(0, 10);
     }
@@ -86,7 +93,6 @@ const LoanDetails = () => {
   const handleContactSubmit = async (e) => {
     e.preventDefault();
 
-    // Validate using Zod + Validator
     const validation = validateContactEnquiry(contactData);
     if (!validation.isValid) {
       setContactErrors(validation.errors);
@@ -95,115 +101,31 @@ const LoanDetails = () => {
 
     setContactErrors({});
     setContactLoading(true);
-
-    // Send validated & cleaned data to Google Sheets
     await submitContactEnquiryData(validation.cleanedData);
-
     setContactLoading(false);
     setContactSubmitted(true);
   };
 
-  // Policy pages
+  // 1. Policy & RBI Guidelines Pages
   if (isPolicy) {
-    return (
-      <div className="loan-details-page">
-        <section className="page-header text-center">
-          <div className="container">
-            <span className="text-secondary font-semibold text-uppercase">
-              Legal & Compliance
-            </span>
-            <h1 className="hero-title text-primary mt-2">{title}</h1>
-            <p className="hero-desc mx-auto">
-              Review the {title} of Utkarsh Finance.
-            </p>
-          </div>
-        </section>
-        <section className="section-padding">
-          <div className="container">
-            <div
-              className="card p-8 md:p-12 text-secondary-text"
-              style={{ lineHeight: "1.8", borderTop: "4px solid #0A3871" }}
-            >
-              <h2 className="text-primary mb-4">{title} - Utkarsh Finance</h2>
-              <p>
-                Welcome to <strong>Utkarsh Finance</strong>. This document sets
-                forth our <strong>{title}</strong> and details your rights and
-                our commitments in compliance with the Reserve Bank of India
-                (RBI) and Information Technology rules.
-              </p>
-
-              <h4 className="text-primary mt-6 mb-2">
-                1. Information We Collect
-              </h4>
-              <p>
-                We collect essential personal, identity (KYC), financial, and
-                contact information strictly to verify your creditworthiness,
-                process loan requests, maintain customer accounts, and comply
-                with regulatory statutes.
-              </p>
-
-              <h4 className="text-primary mt-6 mb-2">
-                2. Usage & Disclosure of Information
-              </h4>
-              <p>
-                Your confidential data is never sold to third-party advertisers.
-                Information is only shared with authorized credit bureaus (such
-                as CIBIL, Experian), payment processors, statutory auditing
-                entities, or law enforcement bodies when mandated by Indian law.
-              </p>
-
-              <h4 className="text-primary mt-6 mb-2">
-                3. Data Security & Encryption
-              </h4>
-              <p>
-                Utkarsh Finance deploys enterprise 256-bit SSL encryption,
-                firewalls, and multi-factor authentication systems to secure all
-                customer information and transactions against unauthorized
-                interception.
-              </p>
-
-              <h4 className="text-primary mt-6 mb-2">
-                4. Contact Grievance Officer
-              </h4>
-              <p>
-                For any inquiries, data privacy requests, or grievances
-                regarding our {title}, please write to our Customer Care team at{" "}
-                <a
-                  href="mailto:support@utkarshfinance.net"
-                  className="text-secondary font-semibold"
-                >
-                  support@utkarshfinance.net
-                </a>{" "}
-                or call Helpline{" "}
-                <strong>
-                  <a href="tel:8958623532" className="text-primary">
-                    +91 8958623532
-                  </a>
-                </strong>
-                .
-              </p>
-            </div>
-          </div>
-        </section>
-      </div>
-    );
+    return <PolicyPages policySlug={loanType} />;
   }
 
-  // Interactive EMI Calculator Page
+  // 2. Interactive EMI Calculator Page
   if (isCalculator) {
     return (
       <div className="loan-details-page">
         <section className="page-header text-center">
           <div className="container">
             <span className="text-secondary font-semibold text-uppercase">
-              Financial Planning Tools
+              Transparent Financial Planning
             </span>
             <h1 className="hero-title text-primary mt-2">
-              Utkarsh Loan EMI Calculator
+              Utkarsh Loan EMI &amp; Cost Calculator
             </h1>
-            <p className="hero-desc mx-auto">
-              Plan your finances with ease. Calculate your monthly installment
-              (EMI), interest liability, and overall loan repayment schedule.
+            <p className="hero-desc mx-auto" style={{ maxWidth: "680px" }}>
+              Estimate your monthly installment (EMI), total interest, and
+              processing fee + GST breakdown before applying.
             </p>
           </div>
         </section>
@@ -220,7 +142,7 @@ const LoanDetails = () => {
               <div className="grid md-grid-2 gap-10 items-center">
                 {/* Sliders Input */}
                 <div>
-                  <h3 className="text-primary mb-6">Customize Your Loan</h3>
+                  <h3 className="text-primary mb-6">Customize Loan Estimate</h3>
 
                   <div className="mb-6">
                     <div className="flex justify-between items-center mb-2">
@@ -264,7 +186,7 @@ const LoanDetails = () => {
                     </div>
                     <input
                       type="range"
-                      min="7.5"
+                      min="8.5"
                       max="24"
                       step="0.25"
                       value={emiRate}
@@ -273,8 +195,8 @@ const LoanDetails = () => {
                       style={{ accentColor: "#F37022", cursor: "pointer" }}
                     />
                     <div className="flex justify-between text-xs text-muted mt-1">
-                      <span>7.5%</span>
-                      <span>24%</span>
+                      <span>8.5% p.a.</span>
+                      <span>24.0% p.a.</span>
                     </div>
                   </div>
 
@@ -303,8 +225,36 @@ const LoanDetails = () => {
                       style={{ accentColor: "#F37022", cursor: "pointer" }}
                     />
                     <div className="flex justify-between text-xs text-muted mt-1">
-                      <span>1 Year</span>
-                      <span>30 Years</span>
+                      <span>1 Year (12 Mo)</span>
+                      <span>30 Years (360 Mo)</span>
+                    </div>
+                  </div>
+
+                  <div className="mb-2">
+                    <div className="flex justify-between items-center mb-2">
+                      <label className="font-semibold text-primary">
+                        Indicative Processing Fee (%)
+                      </label>
+                      <span
+                        className="text-secondary font-bold"
+                        style={{ fontSize: "1.1rem" }}
+                      >
+                        {procFeePct.toFixed(2)}% (+18% GST)
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="2.5"
+                      step="0.25"
+                      value={procFeePct}
+                      onChange={(e) => setProcFeePct(Number(e.target.value))}
+                      className="w-full"
+                      style={{ accentColor: "#0A3871", cursor: "pointer" }}
+                    />
+                    <div className="flex justify-between text-xs text-muted mt-1">
+                      <span>0.50%</span>
+                      <span>2.50%</span>
                     </div>
                   </div>
                 </div>
@@ -318,11 +268,11 @@ const LoanDetails = () => {
                     className="text-xs text-uppercase font-bold text-secondary"
                     style={{ letterSpacing: "1px" }}
                   >
-                    Monthly Installment
+                    Estimated Monthly Installment
                   </span>
-                  <h1
+                  <h2
                     className="text-primary mt-2 mb-4"
-                    style={{ fontSize: "2.5rem", fontWeight: 800 }}
+                    style={{ fontSize: "2.4rem", fontWeight: 800 }}
                   >
                     ₹{emiResults.monthlyEmi.toLocaleString("en-IN")}
                     <span
@@ -335,14 +285,14 @@ const LoanDetails = () => {
                       {" "}
                       / month
                     </span>
-                  </h1>
+                  </h2>
 
                   <div
                     className="border-t pt-4 mt-4"
                     style={{
                       display: "flex",
                       flexDirection: "column",
-                      gap: "0.85rem",
+                      gap: "0.75rem",
                     }}
                   >
                     <div className="flex justify-between text-sm">
@@ -357,25 +307,47 @@ const LoanDetails = () => {
                         ₹{emiResults.totalInterest.toLocaleString("en-IN")}
                       </strong>
                     </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted">
+                        Processing Fee + 18% GST:
+                      </span>
+                      <strong>
+                        ₹{emiResults.totalFeeInclGst.toLocaleString("en-IN")}
+                      </strong>
+                    </div>
                     <div className="flex justify-between text-sm border-t pt-2">
                       <span className="font-semibold text-primary">
-                        Total Amount Payable:
+                        Total Repayment (Principal + Interest):
+                      </span>
+                      <strong className="text-primary">
+                        ₹{emiResults.totalPayment.toLocaleString("en-IN")}
+                      </strong>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="font-semibold text-primary">
+                        Total Cost (incl. Fees &amp; GST):
                       </span>
                       <strong
-                        className="text-primary"
-                        style={{ fontSize: "1.1rem" }}
+                        className="text-secondary"
+                        style={{ fontSize: "1.05rem" }}
                       >
-                        ₹{emiResults.totalPayment.toLocaleString("en-IN")}
+                        ₹{emiResults.totalCostInclFees.toLocaleString("en-IN")}
                       </strong>
                     </div>
                   </div>
 
-                  <div className="mt-8">
+                  <p className="text-xs text-muted mt-4 mb-0">
+                    *Indicative calculation only. Final rate, APR, and tenure
+                    are governed by the Key Fact Statement (KFS) after KYC and
+                    CIBIL (650+) assessment.
+                  </p>
+
+                  <div className="mt-6">
                     <Link
                       to="/online-loan-apply"
                       className="btn btn-secondary w-full btn-lg"
                     >
-                      Apply For Loan At This EMI <ArrowRight size={18} />
+                      Apply With This Estimate <ArrowRight size={18} />
                     </Link>
                   </div>
                 </div>
@@ -387,91 +359,123 @@ const LoanDetails = () => {
     );
   }
 
-  // Contact Us Page
+  // 3. Contact Us Page
   if (isContact) {
     return (
       <div className="loan-details-page">
         <section className="page-header text-center">
           <div className="container">
             <span className="text-secondary font-semibold text-uppercase">
-              We Are Here To Help
+              Inquiry, Help &amp; Grievance Desk
             </span>
             <h1 className="hero-title text-primary mt-2">
-              Contact Utkarsh Finance
+              Contact {COMPANY_CONFIG.brandName}
             </h1>
-            <p className="hero-desc mx-auto">
-              Reach out to our customer care or visit our registered corporate
-              office in Ahmedabad, Gujarat.
+            <p className="hero-desc mx-auto" style={{ maxWidth: "680px" }}>
+              Official contact details for{" "}
+              <strong>{COMPANY_CONFIG.legalEntityName}</strong> (MSME Udyam
+              Reg: {COMPANY_CONFIG.udyamNumber}). Reach us for loan inquiries,
+              documentation help, or grievance redressal.
             </p>
           </div>
         </section>
 
         <section className="contact-section-padding">
           <div className="container">
-            {/* Two Balanced Boxes with Generous Gap */}
             <div className="contact-grid-container">
-              {/* Box 1 (Left): Corporate & Support Offices */}
+              {/* Box 1 (Left): Registered Offices, Helpdesk & Grievance Officer */}
               <div className="contact-main-card contact-card-blue">
                 <div>
                   <div className="contact-card-header">
                     <h3 className="contact-card-title">
-                      Corporate & Support Offices
+                      Official Offices &amp; Helpdesk
                     </h3>
                     <p className="contact-card-subtitle">
-                      Official contact channels and registered head office
-                      details for Utkarsh Finance.
+                      Verified contact channels and MSME registration details
+                      for {COMPANY_CONFIG.legalEntityName}.
                     </p>
                   </div>
 
-                  {/* Address Section */}
                   <div className="contact-info-blocks-list">
                     <div className="contact-info-block border-blue">
+                      <div className="contact-block-icon">
+                        <Building2 size={24} />
+                      </div>
+                      <div className="contact-block-content">
+                        <h4 className="contact-block-title">
+                          Registered Head Office (Mainpuri)
+                        </h4>
+                        <p className="contact-block-text">
+                          <strong>{COMPANY_CONFIG.legalEntityName}</strong>
+                          <br />
+                          {COMPANY_CONFIG.registeredOffice.line1}
+                          <br />
+                          {COMPANY_CONFIG.registeredOffice.line2}
+                          <br />
+                          <span className="text-xs text-muted">
+                            MSME Udyam Reg: {COMPANY_CONFIG.udyamNumber}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="contact-info-block border-orange">
                       <div className="contact-block-icon">
                         <MapPin size={24} />
                       </div>
                       <div className="contact-block-content">
                         <h4 className="contact-block-title">
-                          Registered & Head Office
+                          Operations Office (Ahmedabad)
                         </h4>
                         <p className="contact-block-text">
-                          <strong>Utkarsh Finance Limited</strong>
+                          {COMPANY_CONFIG.branchOffice.line1}
                           <br />
-                          11/27, Rudraksh complex,
-                          <br />
-                          Maninagar, Ahmedabad, Gujarat
+                          {COMPANY_CONFIG.branchOffice.line2}
                         </p>
                       </div>
                     </div>
 
-                    {/* Customer Care Section */}
-                    <div className="contact-info-block border-orange">
+                    <div className="contact-info-block border-blue">
                       <div className="contact-block-icon">
                         <Phone size={24} />
                       </div>
                       <div className="contact-block-content">
                         <h4 className="contact-block-title">
-                          Customer Care & Helpline
+                          Inquiry &amp; Customer Helpline
                         </h4>
                         <p className="contact-block-text">
                           <strong>Mobile / Helpline:</strong>{" "}
-                          <a href="tel:8958623532">+91 8958623532</a>
+                          <a href={COMPANY_CONFIG.phoneTel}>
+                            {COMPANY_CONFIG.phoneDisplay}
+                          </a>
                           <br />
-                          <strong>Support Desk:</strong>{" "}
-                          <a href="tel:8958623532">+91 8958623532</a>
+                          <strong>Official Email:</strong>{" "}
+                          <a href={COMPANY_CONFIG.emailMailto}>
+                            {COMPANY_CONFIG.email}
+                          </a>
                         </p>
                       </div>
                     </div>
 
-                    {/* Email Section */}
-                    <div className="contact-info-block border-blue">
+                    <div className="contact-info-block border-orange">
                       <div className="contact-block-icon">
-                        <Mail size={24} />
+                        <UserCheck size={24} />
                       </div>
                       <div className="contact-block-content">
-                        <h4 className="contact-block-title">Email Support</h4>
+                        <h4 className="contact-block-title">
+                          Nodal Grievance Officer (RBI Guidelines)
+                        </h4>
                         <p className="contact-block-text">
-                          <a href="mailto:support@utkarshfinance.net">
-                            support@utkarshfinance.net
+                          <strong>{COMPANY_CONFIG.grievanceOfficer.name}</strong>{" "}
+                          ({COMPANY_CONFIG.grievanceOfficer.designation})
+                          <br />
+                          Email:{" "}
+                          <a href={COMPANY_CONFIG.emailMailto}>
+                            {COMPANY_CONFIG.grievanceOfficer.email}
+                          </a>{" "}
+                          | Tel:{" "}
+                          <a href={COMPANY_CONFIG.phoneTel}>
+                            {COMPANY_CONFIG.grievanceOfficer.phoneDisplay}
                           </a>
                         </p>
                       </div>
@@ -480,10 +484,13 @@ const LoanDetails = () => {
                 </div>
 
                 <div className="contact-card-footer">
-                  <span>Working Hours: Mon - Sat, 9:30 AM - 6:30 PM</span>
-                  <span className="text-secondary font-semibold">
-                    ISO 9001:2015
-                  </span>
+                  <span>{COMPANY_CONFIG.workingHours}</span>
+                  <Link
+                    to="/rbi-guidelines"
+                    className="text-secondary font-semibold"
+                  >
+                    RBI Guidelines &amp; Grievance Matrix &rarr;
+                  </Link>
                 </div>
               </div>
 
@@ -491,10 +498,12 @@ const LoanDetails = () => {
               <div className="contact-main-card contact-card-orange">
                 <div>
                   <div className="contact-card-header">
-                    <h3 className="contact-card-title">Send Us a Message</h3>
+                    <h3 className="contact-card-title">
+                      Send an Inquiry or Support Request
+                    </h3>
                     <p className="contact-card-subtitle">
-                      Have a question about loans, interest rates, or services?
-                      Leave your message below.
+                      Have a question about MSME loans, CIBIL eligibility,
+                      interest rates, or your application? Message us below.
                     </p>
                   </div>
 
@@ -531,9 +540,9 @@ const LoanDetails = () => {
                         Message Sent Successfully!
                       </h3>
                       <p className="text-secondary mb-5 text-sm">
-                        Thank you! Your query has been recorded in our system.
-                        Our customer relationship manager will contact you
-                        within 24 hours.
+                        Thank you! Your inquiry has been recorded. Our support
+                        desk will respond within 1 business day (
+                        {COMPANY_CONFIG.workingHours}).
                       </p>
                       <button
                         onClick={() => {
@@ -586,7 +595,7 @@ const LoanDetails = () => {
                             pattern="[0-9]*"
                             maxLength="10"
                             className={`form-input ${contactErrors.phone ? "input-error" : ""}`}
-                            placeholder="e.g. 9876543210 (10 digits)"
+                            placeholder="10-digit mobile number"
                             value={contactData.phone}
                             onChange={(e) =>
                               handleContactChange("phone", e.target.value)
@@ -620,13 +629,37 @@ const LoanDetails = () => {
                       </div>
 
                       <div className="form-group">
+                        <label className="form-label">Enquiry Category</label>
+                        <select
+                          className="form-select"
+                          value={contactData.subject}
+                          onChange={(e) =>
+                            handleContactChange("subject", e.target.value)
+                          }
+                        >
+                          <option value="General Enquiry">
+                            General Loan Enquiry
+                          </option>
+                          <option value="MSME Loan Enquiry">
+                            MSME / Udyam Loan Support
+                          </option>
+                          <option value="Application Help">
+                            Application Status / Document Help
+                          </option>
+                          <option value="Grievance Redressal">
+                            Grievance / Escalation
+                          </option>
+                        </select>
+                      </div>
+
+                      <div className="form-group">
                         <label className="form-label">
                           Message / Enquiry *
                         </label>
                         <textarea
                           rows="4"
                           className={`form-textarea ${contactErrors.message ? "input-error" : ""}`}
-                          placeholder="Tell us what you are looking for (minimum 5 characters)..."
+                          placeholder="Describe your inquiry (minimum 5 characters)..."
                           value={contactData.message}
                           onChange={(e) =>
                             handleContactChange("message", e.target.value)
@@ -646,7 +679,7 @@ const LoanDetails = () => {
                         className="btn btn-secondary contact-submit-btn w-full"
                       >
                         {contactLoading ? (
-                          "Submitting to Utkarsh Finance..."
+                          "Submitting Enquiry..."
                         ) : (
                           <>
                             Submit Enquiry <Send size={18} />
@@ -658,7 +691,9 @@ const LoanDetails = () => {
                 </div>
 
                 <div className="contact-form-footer-note">
-                  We respect your privacy. No spam or unsolicited promotions.
+                  Protected under our{" "}
+                  <Link to="/privacy-policy">Privacy Policy</Link> &amp; DPDP
+                  norms. No spam or unauthorized data sharing.
                 </div>
               </div>
             </div>
@@ -668,175 +703,279 @@ const LoanDetails = () => {
     );
   }
 
-  // Generic and Specific Loan Product Pages
+  // 4. Unknown route fallback
+  if (!product) {
+    return (
+      <div className="loan-details-page">
+        <section className="section-padding text-center">
+          <div className="container">
+            <div className="card p-10 max-w-2xl mx-auto">
+              <h2 className="text-primary mb-3">Page Not Found</h2>
+              <p className="text-secondary mb-6">
+                The requested loan page or resource could not be found. Browse
+                our active MSME, Personal, Home, and Business loan offerings
+                below.
+              </p>
+              <div className="flex justify-center gap-3 flex-wrap">
+                <Link to="/" className="btn btn-primary">
+                  Back to Home
+                </Link>
+                <Link to="/msme-loan" className="btn btn-secondary">
+                  Explore MSME Loan
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  // 5. Product-Specific Loan Details Page (including enriched MSME Loan page)
+  const rep = product.representativeExample;
+
   return (
     <div className="loan-details-page">
       <section className="page-header text-center">
         <div className="container">
           <span className="text-secondary font-semibold text-uppercase">
-            Utkarsh Loan Services
+            {product.shortTag} &bull; MSME Reg: {COMPANY_CONFIG.udyamNumber}
           </span>
-          <h1 className="hero-title text-primary mt-2">{title}</h1>
-          <p className="hero-desc mx-auto" style={{ maxWidth: "680px" }}>
-            Empower your dreams with Utkarsh Finance {title}. Attractive
-            interest rates, quick sanction, and flexible repayment tenures.
+          <h1 className="hero-title text-primary mt-2">{product.title}</h1>
+          <p className="hero-desc mx-auto" style={{ maxWidth: "700px" }}>
+            {product.heroDesc}
           </p>
         </div>
       </section>
 
       <section className="section-padding">
         <div className="container">
-          <div className="grid md-grid-2 gap-10 items-start">
-            {/* Features & Benefits */}
-            <div>
-              <h2 className="mb-4 text-primary">
-                Key Benefits of Utkarsh {title}
-              </h2>
-              <p className="text-secondary mb-6">
-                Designed to cater to salaried professionals, business owners,
-                entrepreneurs, and families across urban and rural India.
-              </p>
+          {/* Transparent Product Key Metrics Strip */}
+          <div className="product-metrics-grid">
+            <div className="metric-box">
+              <span>Interest Rate (p.a.)</span>
+              <strong>{product.rateSummary}</strong>
+            </div>
+            <div className="metric-box">
+              <span>Indicative APR</span>
+              <strong>{product.aprSummary}</strong>
+            </div>
+            <div className="metric-box">
+              <span>Repayment Tenure</span>
+              <strong>{product.tenureSummary}</strong>
+            </div>
+            <div className="metric-box">
+              <span>Loan Amount</span>
+              <strong>{product.amountSummary}</strong>
+            </div>
+            <div className="metric-box">
+              <span>Processing Fee</span>
+              <strong>{product.processingFee}</strong>
+            </div>
+            <div className="metric-box">
+              <span>Credit Eligibility</span>
+              <strong>{product.minCibil}</strong>
+            </div>
+          </div>
 
-              <ul
-                className="list-none mb-8"
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "1rem",
-                }}
-              >
-                <li className="flex items-center gap-3 text-secondary-text">
-                  <CheckCircle2
-                    className="text-secondary flex-shrink-0"
-                    size={20}
-                  />
-                  <span>
-                    <strong>Competitive Interest Rates:</strong> Transparent
-                    pricing tailored to your credit profile.
-                  </span>
-                </li>
-                <li className="flex items-center gap-3 text-secondary-text">
-                  <CheckCircle2
-                    className="text-secondary flex-shrink-0"
-                    size={20}
-                  />
-                  <span>
-                    <strong>Rapid In-Principle Sanction:</strong> Minimal
-                    paperwork with digital verification.
-                  </span>
-                </li>
-                <li className="flex items-center gap-3 text-secondary-text">
-                  <CheckCircle2
-                    className="text-secondary flex-shrink-0"
-                    size={20}
-                  />
-                  <span>
-                    <strong>Customizable Repayment:</strong> Flexible EMI
-                    options fitting your monthly cash flow.
-                  </span>
-                </li>
-                <li className="flex items-center gap-3 text-secondary-text">
-                  <CheckCircle2
-                    className="text-secondary flex-shrink-0"
-                    size={20}
-                  />
-                  <span>
-                    <strong>Zero Hidden Charges:</strong> Complete disclosure
-                    and transparent loan agreement.
-                  </span>
-                </li>
-                <li className="flex items-center gap-3 text-secondary-text">
-                  <CheckCircle2
-                    className="text-secondary flex-shrink-0"
-                    size={20}
-                  />
-                  <span>
-                    <strong>Doorstep Support:</strong> Dedicated Utkarsh
-                    relationship managers to assist you.
-                  </span>
-                </li>
-              </ul>
+          {/* Balanced Two-Column Layout: Key Features vs Eligibility & Documents */}
+          <div className="loan-main-grid">
+            {/* Left Card: Key Features & CTAs */}
+            <div className="loan-panel-card loan-panel-orange">
+              <div>
+                <h2 className="loan-panel-title text-primary">
+                  Key Features of Utkarsh {product.title}
+                </h2>
+                <p className="text-secondary text-sm mb-6">
+                  All sanctions include an upfront Key Fact Statement (KFS) in
+                  compliance with RBI Digital Lending &amp; Fair Practices Code.
+                </p>
 
-              <div className="flex gap-4 flex-wrap">
+                <ul className="loan-benefits-list">
+                  {product.benefits.map((item, idx) => (
+                    <li key={idx} className="loan-benefit-item">
+                      <CheckCircle2
+                        className="text-secondary flex-shrink-0"
+                        size={20}
+                        style={{ marginTop: "3px" }}
+                      />
+                      <span>
+                        <strong>{item.title}:</strong> {item.detail}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="loan-panel-actions">
                 <Link
-                  to="/online-loan-apply"
+                  to={`/online-loan-apply?loan=${encodeURIComponent(product.categoryValue)}`}
                   className="btn btn-secondary btn-lg"
                 >
-                  Apply for {title} <ArrowRight size={20} />
+                  Apply for {product.title} <ArrowRight size={20} />
                 </Link>
                 <Link to="/emi-calculator" className="btn btn-outline btn-lg">
-                  Calculate EMI
+                  Calculate Custom EMI
                 </Link>
               </div>
             </div>
 
-            {/* Eligibility & Documentation Card */}
-            <div
-              className="card p-8"
-              style={{
-                borderTop: "4px solid #0A3871",
-                boxShadow: "0 8px 24px rgba(10,56,113,0.08)",
-              }}
-            >
-              <h3 className="mb-6 text-primary">Eligibility & Requirements</h3>
+            {/* Right Card: Eligibility, CIBIL Policy & Documents */}
+            <div className="loan-panel-card loan-panel-blue">
+              <div>
+                <h2 className="loan-panel-title text-primary">
+                  Eligibility, CIBIL Policy &amp; Documents
+                </h2>
 
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "1.25rem",
-                }}
-              >
-                <div
-                  className="p-4 bg-light rounded-sm"
-                  style={{ borderLeft: "3px solid #F37022" }}
-                >
-                  <h5 className="text-primary mb-1">Age Criteria</h5>
-                  <p className="text-sm text-secondary-text mb-0">
-                    Minimum 21 years at the time of application, up to 65 years
-                    at loan maturity.
-                  </p>
-                </div>
+                <div className="eligibility-blocks-stack">
+                  <div
+                    className="p-4 bg-light rounded-sm"
+                    style={{ borderLeft: "3px solid #F37022" }}
+                  >
+                    <h5 className="text-primary mb-1">
+                      Age &amp; Applicant Profile
+                    </h5>
+                    <p className="text-sm text-secondary-text mb-0">
+                      {product.eligibility.ageAndEntity}
+                    </p>
+                  </div>
 
-                <div
-                  className="p-4 bg-light rounded-sm"
-                  style={{ borderLeft: "3px solid #0A3871" }}
-                >
-                  <h5 className="text-primary mb-1">Employment / Business</h5>
-                  <p className="text-sm text-secondary-text mb-0">
-                    Salaried employees, self-employed professionals, traders,
-                    farmers, or enterprise owners.
-                  </p>
-                </div>
+                  <div
+                    className="p-4 bg-light rounded-sm"
+                    style={{ borderLeft: "3px solid #0A3871" }}
+                  >
+                    <h5 className="text-primary mb-1">
+                      Income / Business Continuity
+                    </h5>
+                    <p className="text-sm text-secondary-text mb-0">
+                      {product.eligibility.businessAndIncome}
+                    </p>
+                  </div>
 
-                <div
-                  className="p-4 bg-light rounded-sm"
-                  style={{ borderLeft: "3px solid #F37022" }}
-                >
-                  <h5 className="text-primary mb-1">Required Documents</h5>
-                  <p className="text-sm text-secondary-text mb-0">
-                    • Identity & Address Proof (Aadhaar / PAN / Voter ID)
-                    <br />
-                    • Income Proof (Salary Slips / ITR / Bank Statements)
-                    <br />• Property Documents (for LAP / Home Loan)
-                  </p>
+                  <div className="cibil-policy-alert">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle
+                        size={18}
+                        className="flex-shrink-0"
+                        style={{ marginTop: "2px", color: "#B45309" }}
+                      />
+                      <div>
+                        <h5 className="mb-1" style={{ color: "#92400E" }}>
+                          CIBIL / Credit Score Policy
+                        </h5>
+                        <p className="text-sm mb-0" style={{ color: "#78350F" }}>
+                          {product.eligibility.creditRequirement}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div
+                    className="p-4 bg-light rounded-sm"
+                    style={{ borderLeft: "3px solid #F37022" }}
+                  >
+                    <h5 className="text-primary mb-2">Required Documents</h5>
+                    <ul className="doc-checklist">
+                      {product.eligibility.documents.map((doc, idx) => (
+                        <li key={idx}>{doc}</li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
               </div>
 
-              <div
-                className="mt-6 p-4 text-center rounded-sm"
-                style={{ background: "#FFF2EB", border: "1px dashed #F37022" }}
-              >
+              <div className="eligibility-help-strip">
                 <p className="text-xs text-secondary font-semibold mb-1">
-                  Need help with eligibility?
+                  Need help with {product.title} eligibility or documents?
                 </p>
-                <p className="text-primary font-bold mb-0">
-                  Call Helpline:{" "}
-                  <a href="tel:8958623532" className="text-primary">
-                    +91 8958623532
+                <p className="text-primary font-bold mb-1">
+                  Helpline:{" "}
+                  <a href={COMPANY_CONFIG.phoneTel} className="text-primary">
+                    {COMPANY_CONFIG.phoneDisplay}
+                  </a>
+                </p>
+                <p className="text-xs mb-0">
+                  Email:{" "}
+                  <a
+                    href={COMPANY_CONFIG.emailMailto}
+                    className="text-secondary font-semibold"
+                  >
+                    {COMPANY_CONFIG.email}
                   </a>
                 </p>
               </div>
+            </div>
+          </div>
+
+          {/* Full-Width Representative Cost Example Card */}
+          <div className="rep-summary-card">
+            <div className="rep-summary-header">
+              <div className="flex items-center gap-2">
+                <Calculator size={22} className="text-secondary" />
+                <h3 className="text-primary mb-0">
+                  Representative Cost Example ({product.title})
+                </h3>
+              </div>
+              <span className="rep-apr-badge">
+                Indicative APR: {rep.indicativeApr}
+              </span>
+            </div>
+
+            <div className="rep-summary-grid">
+              <div className="rep-stat-tile">
+                <span>Loan Principal</span>
+                <strong>{rep.loanAmount}</strong>
+              </div>
+              <div className="rep-stat-tile">
+                <span>Repayment Tenure</span>
+                <strong>{rep.tenure}</strong>
+              </div>
+              <div className="rep-stat-tile">
+                <span>Reducing Interest Rate</span>
+                <strong>{rep.interestRate}</strong>
+              </div>
+              <div className="rep-stat-tile">
+                <span>Processing Fee + 18% GST</span>
+                <strong>{rep.processingFee}</strong>
+              </div>
+              <div className="rep-stat-tile">
+                <span>Monthly EMI</span>
+                <strong>{rep.monthlyEmi}</strong>
+              </div>
+              <div className="rep-stat-tile">
+                <span>Total Interest Payable</span>
+                <strong>{rep.totalInterest}</strong>
+              </div>
+              <div className="rep-stat-tile">
+                <span>Total Repayment (P + I)</span>
+                <strong>{rep.totalPayable}</strong>
+              </div>
+              <div className="rep-stat-tile highlight-tile">
+                <span>Total Cost (incl. Fees &amp; GST)</span>
+                <strong>{rep.totalCostInclFees}</strong>
+              </div>
+            </div>
+
+            <p className="text-xs text-muted mt-4 mb-0">
+              *Illustration for transparent cost disclosure per RBI Digital
+              Lending Guidelines. Final terms are specified in your Key Fact
+              Statement (KFS) subject to KYC and CIBIL assessment.
+            </p>
+          </div>
+
+          {/* Other Products Quick Links */}
+          <div className="other-loans-bar">
+            <h4 className="text-primary mb-4">Explore Other Loan Solutions</h4>
+            <div className="flex flex-wrap gap-3">
+              {LOAN_PRODUCTS.filter((p) => p.slug !== product.slug).map((p) => (
+                <Link
+                  key={p.slug}
+                  to={`/${p.slug}`}
+                  className="btn btn-outline btn-sm"
+                >
+                  {p.title}
+                </Link>
+              ))}
             </div>
           </div>
         </div>

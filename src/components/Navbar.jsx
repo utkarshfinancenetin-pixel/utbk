@@ -9,6 +9,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import logoSvg from "../assets/logo.svg";
+import { COMPANY_CONFIG } from "../data/companyConfig";
 import "./Navbar.css";
 
 const Navbar = () => {
@@ -48,26 +49,26 @@ const Navbar = () => {
           <div className="top-bar-left">
             <span className="top-item">
               <PhoneCall size={12} className="top-icon" />
-              <span className="toll-free-label">Toll-Free: </span>
-              <a href="tel:8958623532">+91 8958623532</a>
+              <span className="toll-free-label">Helpline: </span>
+              <a href={COMPANY_CONFIG.phoneTel}>
+                {COMPANY_CONFIG.phoneDisplay}
+              </a>
             </span>
             <span className="top-item hide-mobile">
               <Mail size={12} className="top-icon" />
-              <a href="mailto:support@utkarshfinance.net">
-                support@utkarshfinance.net
-              </a>
+              <a href={COMPANY_CONFIG.emailMailto}>{COMPANY_CONFIG.email}</a>
             </span>
           </div>
           <div className="top-bar-right">
             <span className="top-tagline hide-mobile">
-              आपकी उम्मीद का फाइनेंस
+              {COMPANY_CONFIG.taglineHindi}
             </span>
             <span className="top-badge">
               <ShieldCheck size={12} />
               <span className="badge-text-full">
-                RBI Registered Financial Institution
+                MSME Reg: {COMPANY_CONFIG.udyamNumber} | RBI Compliant
               </span>
-              <span className="badge-text-short">RBI Registered</span>
+              <span className="badge-text-short">RBI Compliant</span>
             </span>
           </div>
         </div>
@@ -127,9 +128,12 @@ const Navbar = () => {
         <div className={`mobile-menu ${isMobileMenuOpen ? "open" : ""}`}>
           <div className="mobile-top-info">
             <p>
-              <strong>Utkarsh Finance</strong> | आपकी उम्मीद का फाइनेंस
+              <strong>{COMPANY_CONFIG.legalEntityName}</strong> | MSME:{" "}
+              {COMPANY_CONFIG.udyamNumber}
             </p>
-            <p>Mob: +91 8958623532 | support@utkarshfinance.net</p>
+            <p>
+              Helpdesk: {COMPANY_CONFIG.phoneDisplay} | {COMPANY_CONFIG.email}
+            </p>
           </div>
           <ul className="mobile-nav-links">
             {navLinks.map((link, index) => (

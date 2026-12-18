@@ -232,3 +232,350 @@
   border-top: 1px solid #E2E8F0;
   margin-top: 1.5rem;
 }
+
+/* Policy Pages & RBI Guidelines */
+.policy-doc-card:hover,
+.loan-details-page .card:hover {
+  transform: none;
+}
+
+.policy-tabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: center;
+}
+
+.policy-tab-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.6rem 1.15rem;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  background: #FFFFFF;
+  color: #0A3871;
+  border: 1.5px solid #CBD5E1;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.policy-tab-link:hover {
+  border-color: #F37022;
+  color: #F37022;
+  text-decoration: none;
+}
+
+.policy-tab-link.active {
+  background: #0A3871;
+  border-color: #0A3871;
+  color: #FFFFFF;
+}
+
+.policy-entity-strip {
+  background: #F4F7FB;
+  border: 1px solid #CBD5E1;
+  border-left: 4px solid #F37022;
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+  font-size: 0.86rem;
+  color: #1E293B;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.policy-ul {
+  padding-left: 1.25rem;
+  margin-bottom: 1rem;
+  color: #334155;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.policy-warning-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  background: #FFFBEB;
+  border: 1.5px solid #FDE68A;
+  color: #92400E;
+  padding: 1rem 1.15rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.rbi-box {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-top: 3px solid #0A3871;
+  border-radius: 10px;
+  padding: 1.25rem;
+}
+
+.policy-contact-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding-top: 1.25rem;
+  border-top: 1.5px solid #E2E8F0;
+}
+
+/* Product Metrics Strip */
+.product-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+  margin-bottom: 2.25rem;
+}
+
+@media (min-width: 768px) {
+  .product-metrics-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 1100px) {
+  .product-metrics-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+
+.metric-box {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-top: 3px solid #0A3871;
+  border-radius: 10px;
+  padding: 0.95rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  box-shadow: 0 2px 6px rgba(10, 56, 113, 0.05);
+}
+
+.metric-box span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+  color: #64748B;
+}
+
+.metric-box strong {
+  font-size: 0.9rem;
+  color: #0A3871;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+/* Main Two-Column Loan Details Grid */
+.loan-main-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2rem;
+  align-items: stretch;
+}
+
+@media (min-width: 992px) {
+  .loan-main-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.loan-panel-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 2rem;
+  box-shadow: 0 8px 24px rgba(10, 56, 113, 0.07);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+  height: 100%;
+}
+
+@media (max-width: 768px) {
+  .loan-panel-card {
+    padding: 1.4rem;
+  }
+}
+
+.loan-panel-orange {
+  border-top: 4px solid #F37022;
+}
+
+.loan-panel-blue {
+  border-top: 4px solid #0A3871;
+}
+
+.loan-panel-title {
+  font-size: 1.55rem;
+  font-weight: 800;
+  margin-bottom: 0.75rem;
+}
+
+.loan-benefits-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+}
+
+.loan-benefit-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: #334155;
+}
+
+.loan-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #E2E8F0;
+}
+
+.loan-panel-actions .btn-lg {
+  padding: 0.75rem 1.25rem;
+  font-size: 0.95rem;
+}
+
+.eligibility-blocks-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.eligibility-help-strip {
+  padding: 1rem 1.15rem;
+  text-align: center;
+  border-radius: 8px;
+  background: #FFF2EB;
+  border: 1px dashed #F37022;
+}
+
+/* Full-Width Representative Cost Example */
+.rep-summary-card {
+  margin-top: 2rem;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-top: 4px solid #F37022;
+  border-radius: 14px;
+  padding: 2rem;
+  box-shadow: 0 8px 24px rgba(10, 56, 113, 0.06);
+}
+
+@media (max-width: 768px) {
+  .rep-summary-card {
+    padding: 1.4rem;
+  }
+}
+
+.rep-summary-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.rep-apr-badge {
+  background: #FFF2EB;
+  color: #C2410C;
+  border: 1px solid #FDBA74;
+  border-radius: 9999px;
+  padding: 0.35rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.rep-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.9rem;
+}
+
+@media (min-width: 768px) {
+  .rep-summary-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.rep-stat-tile {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.rep-stat-tile span {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748B;
+}
+
+.rep-stat-tile strong {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #0A3871;
+}
+
+.rep-stat-tile.highlight-tile {
+  background: #FFF7ED;
+  border-color: #FDBA74;
+}
+
+.rep-stat-tile.highlight-tile strong {
+  color: #C2410C;
+}
+
+.other-loans-bar {
+  margin-top: 2.5rem;
+  padding-top: 2rem;
+  border-top: 1px solid #E2E8F0;
+}
+
+.cibil-policy-alert {
+  background: #FFFBEB;
+  border: 1.5px solid #FDE68A;
+  border-left: 4px solid #D97706;
+  border-radius: 6px;
+  padding: 1rem;
+}
+
+.doc-checklist {
+  padding-left: 1.15rem;
+  margin: 0;
+  font-size: 0.88rem;
+  color: #334155;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.form-select {
+  width: 100%;
+  padding: 0.85rem 1.15rem;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  border: 1.5px solid #CBD5E1;
+  background-color: #FFFFFF;
+}

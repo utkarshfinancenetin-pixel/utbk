@@ -1,6 +1,17 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { ShieldCheck, Target, Users, TrendingUp, Award, Building, Landmark, CheckCircle2, ArrowRight } from 'lucide-react';
+import React from "react";
+import { Link } from "react-router-dom";
+import {
+  ShieldCheck,
+  Target,
+  TrendingUp,
+  Award,
+  Building2,
+  FileCheck2,
+  ArrowRight,
+  MapPin,
+  PhoneCall,
+} from "lucide-react";
+import { COMPANY_CONFIG } from "../data/companyConfig";
 
 const About = () => {
   return (
@@ -8,12 +19,19 @@ const About = () => {
       {/* Page Header */}
       <section className="page-header text-center">
         <div className="container">
-          <span className="text-secondary font-semibold text-uppercase" style={{ letterSpacing: '1px' }}>
-            आपकी उम्मीद का फाइनेंस
+          <span
+            className="text-secondary font-semibold text-uppercase"
+            style={{ letterSpacing: "1px" }}
+          >
+            {COMPANY_CONFIG.taglineHindi}
           </span>
-          <h1 className="hero-title text-primary mt-2">About Utkarsh Finance</h1>
-          <p className="hero-desc mx-auto" style={{ maxWidth: '650px' }}>
-            Empowering dreams, driving financial inclusion, and delivering dependable finance solutions across India since inception.
+          <h1 className="hero-title text-primary mt-2">
+            About {COMPANY_CONFIG.brandName}
+          </h1>
+          <p className="hero-desc mx-auto" style={{ maxWidth: "680px" }}>
+            Operated by <strong>{COMPANY_CONFIG.legalEntityName}</strong> (Govt.
+            of India MSME Udyam Reg: {COMPANY_CONFIG.udyamNumber}), committed to
+            transparent, RBI-guidelines-compliant financial assistance.
           </p>
         </div>
       </section>
@@ -21,97 +39,191 @@ const About = () => {
       {/* Main Content */}
       <section className="section-padding">
         <div className="container">
-          <div className="card p-6 md:p-12 mb-12" style={{ borderTop: '4px solid #F37022', boxShadow: '0 8px 24px rgba(10, 56, 113, 0.08)' }}>
-            <h2 className="section-title text-center mb-8 text-primary">Our Journey & Philosophy</h2>
-            <div className="grid md-grid-2 gap-8 text-secondary" style={{ fontSize: '1.05rem', lineHeight: '1.8' }}>
+          <div
+            className="card p-6 md:p-12 mb-12"
+            style={{
+              borderTop: "4px solid #F37022",
+              boxShadow: "0 8px 24px rgba(10, 56, 113, 0.08)",
+            }}
+          >
+            <h2 className="section-title text-center mb-8 text-primary">
+              Enterprise Profile &amp; Fair Lending Commitment
+            </h2>
+            <div
+              className="grid md-grid-2 gap-8 text-secondary"
+              style={{ fontSize: "1.02rem", lineHeight: "1.8" }}
+            >
               <div>
                 <p>
-                  <strong>Utkarsh Finance</strong> began its operations with a vision to provide accessible and affordable financial products to the underserved and unserved segments of the nation.
+                  <strong>{COMPANY_CONFIG.legalEntityName}</strong> (operating
+                  under the brand <strong>{COMPANY_CONFIG.brandName}</strong>)
+                  is a Government of India MSME-registered enterprise holding
+                  Udyam Registration Number{" "}
+                  <strong>{COMPANY_CONFIG.udyamNumber}</strong> (Micro
+                  Enterprise under NIC Code 64300 — Financial Service
+                  Activities).
                 </p>
                 <p>
-                  Over the years, we have transitioned into a robust, technology-driven financial institution regulated by RBI guidelines. Today, we provide complete retail credit services, affordable home loans, micro-financing, MSME loans, and flexible financing schemes to over 10,000+ customers across 5 states.
+                  Incorporated on{" "}
+                  <strong>{COMPANY_CONFIG.incorporationDate}</strong> with
+                  registered head office in{" "}
+                  <strong>Mainpuri, Uttar Pradesh</strong> and operational
+                  office in <strong>Maninagar, Ahmedabad, Gujarat</strong>, we
+                  assist eligible individuals, salaried professionals, and
+                  Udyam-registered MSMEs in accessing structured credit
+                  products.
                 </p>
               </div>
               <div>
                 <p>
-                  At Utkarsh Finance, customer satisfaction and trust are our ultimate goals. Our motto, <em>"Aapki Umeed Ka Finance"</em> (Your Trust in Finance), embodies our dedication to standing alongside every Indian family and enterprise as they realize their financial aspirations.
+                  Guided by our core principle,{" "}
+                  <em>&ldquo;{COMPANY_CONFIG.taglineEnglish}&rdquo;</em>, every
+                  loan inquiry and sanction follows Reserve Bank of India (RBI)
+                  Digital Lending Guidelines and Fair Practices Code—featuring
+                  upfront Key Fact Statements (KFS), transparent Annual
+                  Percentage Rate (APR) disclosures, and documented cooling-off
+                  rights.
                 </p>
                 <p>
-                  With transparent processes, zero hidden charges, and digital-first doorstep finance, we aim to bridge the credit divide and foster sustainable socio-economic development.
+                  We adhere strictly to responsible credit underwriting:
+                  mandatory KYC, income verification, and a healthy CIBIL /
+                  credit bureau score (<strong>650+</strong>) are required.{" "}
+                  <strong>
+                    We do not offer loans on low or defaulted CIBIL scores and
+                    never charge advance fees prior to sanction.
+                  </strong>
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Quick Finance Highlights */}
+          {/* Verified MSME & Regulatory Highlights */}
           <div className="grid md-grid-4 gap-6 mb-12">
-            <div className="card text-center p-6" style={{ borderTop: '3px solid #0A3871' }}>
-              <Landmark size={40} className="text-secondary mx-auto mb-3" />
-              <h3 className="text-primary mb-1">RBI Regulated</h3>
-              <p className="text-sm text-secondary mb-0">Registered Finance Institution</p>
+            <div
+              className="card text-center p-6"
+              style={{ borderTop: "3px solid #0A3871" }}
+            >
+              <Building2 size={38} className="text-secondary mx-auto mb-3" />
+              <h4 className="text-primary mb-1">Udyam MSME</h4>
+              <p className="text-sm text-secondary mb-0">
+                Reg. No: {COMPANY_CONFIG.udyamNumber}
+              </p>
             </div>
-            <div className="card text-center p-6" style={{ borderTop: '3px solid #0A3871' }}>
-              <Users size={40} className="text-secondary mx-auto mb-3" />
-              <h3 className="text-primary mb-1">10,000+</h3>
-              <p className="text-sm text-secondary mb-0">Satisfied Active Borrowers & Clients</p>
+            <div
+              className="card text-center p-6"
+              style={{ borderTop: "3px solid #0A3871" }}
+            >
+              <ShieldCheck size={38} className="text-secondary mx-auto mb-3" />
+              <h4 className="text-primary mb-1">RBI Aligned</h4>
+              <p className="text-sm text-secondary mb-0">
+                Fair Practices &amp; Digital Lending Norms
+              </p>
             </div>
-            <div className="card text-center p-6" style={{ borderTop: '3px solid #0A3871' }}>
-              <Building size={40} className="text-secondary mx-auto mb-3" />
-              <h3 className="text-primary mb-1">10+</h3>
-              <p className="text-sm text-secondary mb-0">Branches Across 5 States</p>
+            <div
+              className="card text-center p-6"
+              style={{ borderTop: "3px solid #0A3871" }}
+            >
+              <FileCheck2 size={38} className="text-secondary mx-auto mb-3" />
+              <h4 className="text-primary mb-1">650+ CIBIL</h4>
+              <p className="text-sm text-secondary mb-0">
+                Responsible Credit Bureau Assessment
+              </p>
             </div>
-            <div className="card text-center p-6" style={{ borderTop: '3px solid #0A3871' }}>
-              <Award size={40} className="text-secondary mx-auto mb-3" />
-              <h3 className="text-primary mb-1">9+ Years</h3>
-              <p className="text-sm text-secondary mb-0">Of Proven Integrity & Growth</p>
+            <div
+              className="card text-center p-6"
+              style={{ borderTop: "3px solid #0A3871" }}
+            >
+              <MapPin size={38} className="text-secondary mx-auto mb-3" />
+              <h4 className="text-primary mb-1">UP &amp; Gujarat</h4>
+              <p className="text-sm text-secondary mb-0">
+                Mainpuri Registered &amp; Ahmedabad Office
+              </p>
             </div>
           </div>
 
           {/* Core Values */}
           <div className="text-center mb-12">
-            <h6 className="text-secondary font-semibold mb-2 text-uppercase">What Drives Us</h6>
+            <h6 className="text-secondary font-semibold mb-2 text-uppercase">
+              What Drives Us
+            </h6>
             <h2 className="section-title text-primary">Our Core Values</h2>
             <p className="max-w-2xl mx-auto text-secondary-text">
-              The fundamental principles that guide our interactions, services, and commitment to every customer.
+              The principles governing our transparent pricing, customer data
+              privacy, and regulatory accountability.
             </p>
           </div>
 
           <div className="grid md-grid-4 gap-6 mb-12">
-             <div className="card text-center p-6" style={{ borderTop: '4px solid #0A3871' }}>
-               <ShieldCheck size={44} className="text-secondary mx-auto mb-4" />
-               <h4 className="mb-2 text-primary">Trust & Transparency</h4>
-               <p className="text-sm text-secondary">Complete clarity in our pricing, terms, and conditions with zero hidden charges.</p>
-             </div>
-             <div className="card text-center p-6" style={{ borderTop: '4px solid #0A3871' }}>
-               <Target size={44} className="text-secondary mx-auto mb-4" />
-               <h4 className="mb-2 text-primary">Customer Centricity</h4>
-               <p className="text-sm text-secondary">Tailoring financial solutions to match the unique needs of every household and business.</p>
-             </div>
-             <div className="card text-center p-6" style={{ borderTop: '4px solid #0A3871' }}>
-               <TrendingUp size={44} className="text-secondary mx-auto mb-4" />
-               <h4 className="mb-2 text-primary">Financial Inclusion</h4>
-               <p className="text-sm text-secondary">Reaching unserved and underserved segments to fuel grassroot economic prosperity.</p>
-             </div>
-             <div className="card text-center p-6" style={{ borderTop: '4px solid #0A3871' }}>
-               <Award size={44} className="text-secondary mx-auto mb-4" />
-               <h4 className="mb-2 text-primary">Excellence</h4>
-               <p className="text-sm text-secondary">Continuously elevating our technology, customer experience, and banking benchmarks.</p>
-             </div>
+            <div
+              className="card text-center p-6"
+              style={{ borderTop: "4px solid #0A3871" }}
+            >
+              <ShieldCheck size={44} className="text-secondary mx-auto mb-4" />
+              <h4 className="mb-2 text-primary">KFS &amp; APR Clarity</h4>
+              <p className="text-sm text-secondary">
+                Upfront disclosure of interest rates, APR, tenure (12–360
+                months), and applicable charges with zero advance fees.
+              </p>
+            </div>
+            <div
+              className="card text-center p-6"
+              style={{ borderTop: "4px solid #0A3871" }}
+            >
+              <Target size={44} className="text-secondary mx-auto mb-4" />
+              <h4 className="mb-2 text-primary">Responsible Underwriting</h4>
+              <p className="text-sm text-secondary">
+                Fair credit decisions based on KYC, verified repayment capacity,
+                and CIBIL bureau standing—no misleading promises.
+              </p>
+            </div>
+            <div
+              className="card text-center p-6"
+              style={{ borderTop: "4px solid #0A3871" }}
+            >
+              <TrendingUp size={44} className="text-secondary mx-auto mb-4" />
+              <h4 className="mb-2 text-primary">MSME Empowerment</h4>
+              <p className="text-sm text-secondary">
+                Dedicated guidance for Udyam-registered micro, small, and medium
+                enterprises seeking compliant working capital.
+              </p>
+            </div>
+            <div
+              className="card text-center p-6"
+              style={{ borderTop: "4px solid #0A3871" }}
+            >
+              <Award size={44} className="text-secondary mx-auto mb-4" />
+              <h4 className="mb-2 text-primary">Dedicated Grievance Desk</h4>
+              <p className="text-sm text-secondary">
+                Structured redressal led by Grievance Officer{" "}
+                {COMPANY_CONFIG.grievanceOfficer.name} with RBI escalation
+                support.
+              </p>
+            </div>
           </div>
 
           {/* Call to action */}
-          <div className="card text-center p-8 bg-light" style={{ border: '1px solid #CBD5E1', borderRadius: '14px' }}>
-            <h3 className="text-primary mb-2">Need Financial Assistance Today?</h3>
+          <div
+            className="card text-center p-8 bg-light"
+            style={{ border: "1px solid #CBD5E1", borderRadius: "14px" }}
+          >
+            <h3 className="text-primary mb-2">
+              Need Loan Guidance or MSME Support?
+            </h3>
             <p className="text-secondary mb-6 max-w-2xl mx-auto">
-              Our financial advisors are available across branches and digital channels to assist you with fast approvals.
+              Contact our official support desk at{" "}
+              <strong>{COMPANY_CONFIG.phoneDisplay}</strong> or{" "}
+              <strong>{COMPANY_CONFIG.email}</strong> ({COMPANY_CONFIG.workingHours}).
             </p>
             <div className="flex justify-center gap-4 flex-wrap">
               <Link to="/online-loan-apply" className="btn btn-secondary">
-                Apply For Loan Online <ArrowRight size={18} />
+                Submit Loan Application <ArrowRight size={18} />
               </Link>
-              <Link to="/contact-us" className="btn btn-outline">
-                Contact Nearest Branch
+              <Link to="/rbi-guidelines" className="btn btn-outline">
+                Read RBI Guidelines
               </Link>
+              <a href={COMPANY_CONFIG.phoneTel} className="btn btn-outline">
+                <PhoneCall size={16} /> Call {COMPANY_CONFIG.phoneDisplay}
+              </a>
             </div>
           </div>
         </div>

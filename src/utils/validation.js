@@ -35,7 +35,7 @@ export const loanApplicationSchema = z.object({
     .trim()
     .min(3, { message: 'Full name must be at least 3 characters long' })
     .max(60, { message: 'Full name cannot exceed 60 characters' })
-    .refine((val) => /^[a-zA-Z\s.]+$/.test(val), {
+    .refine((val) => /^[a-zA-Z\s.'-]+$/.test(val), {
       message: 'Name can only contain alphabets and spaces',
     }),
 
@@ -125,7 +125,7 @@ export const contactEnquirySchema = z.object({
     .trim()
     .min(3, { message: 'Name must be at least 3 characters long' })
     .max(60, { message: 'Name cannot exceed 60 characters' })
-    .refine((val) => /^[a-zA-Z\s.]+$/.test(val), {
+    .refine((val) => /^[a-zA-Z\s.'-]+$/.test(val), {
       message: 'Name can only contain alphabets and spaces',
     }),
 
