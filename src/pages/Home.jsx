@@ -366,15 +366,7 @@ const Home = () => {
                 </div>
                 <h3 className="text-primary mb-2">{service.title}</h3>
                 <p className="service-desc">{service.homeDesc}</p>
-                <div className="service-meta-box">
-                  <div>
-                    <span>Tenure:</span> <strong>{service.tenureSummary}</strong>
-                  </div>
-                  <div>
-                    <span>Eligibility:</span>{" "}
-                    <strong>{service.eligibilitySummary}</strong>
-                  </div>
-                </div>
+               
                 <div className="service-card-footer pt-4 flex justify-between items-center border-t">
                   <Link
                     to={`/${service.slug}`}
