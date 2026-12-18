@@ -18,9 +18,9 @@ export const COMPANY_CONFIG = {
   incorporationDate: "15 Nov 2026",
 
   // Official Inquiry & Support Contact Details
-  phoneDisplay: "+91 9220522014",
-  phoneRaw: "9220522014",
-  phoneTel: "tel:+919220522014",
+  phoneDisplay: "+91 8273078351",
+  phoneRaw: "8273078351",
+  phoneTel: "tel:+918273078351",
   email: "support@utkarshfinance.net",
   emailMailto: "mailto:support@utkarshfinance.net",
   websiteDomain: "utkarshfinance.net",
@@ -45,8 +45,8 @@ export const COMPANY_CONFIG = {
     name: "Prateek Sagar",
     designation: "Proprietor & Nodal Grievance Redressal Officer",
     email: "support@utkarshfinance.net",
-    phoneDisplay: "+91 9220522014",
-    phoneTel: "tel:+919220522014",
+    phoneDisplay: "+91 8273078351",
+    phoneTel: "tel:+918273078351",
     acknowledgementTat: "Within 24–48 business hours",
     resolutionTat: "Within 15–30 days from receipt of complaint",
     rbiCmsPortal: "https://cms.rbi.org.in",

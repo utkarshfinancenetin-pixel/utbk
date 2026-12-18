@@ -9,7 +9,7 @@ Official web portal for **Utkarsh Finance** (`utkarshfinance.net`), operated by 
 - **RBI Guidelines & CIBIL Policy Compliance:** Dedicated Terms & Conditions, Privacy Policy (DPDP Act 2023), Cookie Policy, and RBI Guidelines / Fair Practices Code pages with explicit CIBIL (650+) eligibility disclosures.
 - **Interactive EMI Calculator:** Real-time reducing-balance EMI, interest, and processing fee + GST estimator.
 - **Online Loan Enquiry Form:** Validated digital enquiry form integrated with Google Sheets and printable acknowledgement slip.
-- **Direct Contact & Grievance Support:** Customer Helpline (`+91 9220522014`), Official Email (`support@utkarshfinance.net`), Registered Head Office (Mainpuri, Uttar Pradesh), and Operations Office (Maninagar, Ahmedabad, Gujarat).
+- **Direct Contact & Grievance Support:** Customer Helpline (`+91 8273078351`), Official Email (`support@utkarshfinance.net`), Registered Head Office (Mainpuri, Uttar Pradesh), and Operations Office (Maninagar, Ahmedabad, Gujarat).
 
 ## Development
 ```bash
