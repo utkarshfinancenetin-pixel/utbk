@@ -525,10 +525,7 @@ const ApplyLoan = () => {
                     className="flex-shrink-0"
                     style={{ color: "#B45309", marginTop: "2px" }}
                   />
-                  <div>
-                    <strong>Important Eligibility Notice:</strong>{" "}
-                    {COMPANY_CONFIG.creditPolicy.shortSummary}
-                  </div>
+          
                 </div>
 
                 <div className="form-grid">
