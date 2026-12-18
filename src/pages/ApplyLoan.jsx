@@ -518,15 +518,7 @@ const ApplyLoan = () => {
                   </span>
                 </div>
 
-                {/* Mandatory CIBIL & RBI Transparency Notice */}
-                <div className="form-cibil-notice mb-6">
-                  <AlertTriangle
-                    size={18}
-                    className="flex-shrink-0"
-                    style={{ color: "#B45309", marginTop: "2px" }}
-                  />
-          
-                </div>
+
 
                 <div className="form-grid">
                   <div className="form-group">
