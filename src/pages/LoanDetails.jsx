@@ -71,6 +71,7 @@ const LoanDetails = () => {
   const [contactSubmitted, setContactSubmitted] = useState(false);
   const [contactLoading, setContactLoading] = useState(false);
   const [contactErrors, setContactErrors] = useState({});
+  const [contactSubmitError, setContactSubmitError] = useState("");
   const [contactData, setContactData] = useState({
     name: "",
     phone: "",
@@ -100,9 +101,22 @@ const LoanDetails = () => {
     }
 
     setContactErrors({});
+    setContactSubmitError("");
     setContactLoading(true);
-    await submitContactEnquiryData(validation.cleanedData);
+    const result = await submitContactEnquiryData(validation.cleanedData);
     setContactLoading(false);
+
+    if (!result || !result.success) {
+      setContactSubmitError(
+        "Unable to send your enquiry right now. Please try again."
+      );
+      return;
+    }
+
+    if (typeof window !== "undefined" && typeof window.fbq === "function") {
+      window.fbq("track", "Lead");
+    }
+
     setContactSubmitted(true);
   };
 
@@ -567,6 +581,12 @@ const LoanDetails = () => {
                       className="contact-form"
                       noValidate
                     >
+                      {contactSubmitError && (
+                        <div className="field-error mb-3" role="alert">
+                          <AlertCircle size={14} />
+                          <span>{contactSubmitError}</span>
+                        </div>
+                      )}
                       <div className="form-group">
                         <label className="form-label">Full Name *</label>
                         <input
