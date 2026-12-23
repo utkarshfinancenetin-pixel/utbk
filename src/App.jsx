@@ -10,6 +10,7 @@ import Footer from "./components/Footer";
 import Home from "./pages/Home";
 import About from "./pages/About";
 import ApplyLoan from "./pages/ApplyLoan";
+import ThankYou from "./pages/ThankYou";
 import LoanDetails from "./pages/LoanDetails";
 import "./App.css";
 
@@ -35,6 +36,7 @@ function App() {
             <Route path="/" element={<Home />} />
             <Route path="/about-us" element={<About />} />
             <Route path="/online-loan-apply" element={<ApplyLoan />} />
+            <Route path="/thank-you" element={<ThankYou />} />
             <Route path="/:loanType" element={<LoanDetails />} />
           </Routes>
         </main>

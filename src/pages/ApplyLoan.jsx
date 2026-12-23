@@ -1,26 +1,9 @@
 import React, { useState, useEffect } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Send,
-  ShieldCheck,
   Lock,
-  Sparkles,
-  PhoneCall,
   AlertCircle,
-  Copy,
-  Check,
-  Printer,
-  Clock,
-  User,
-  Phone,
-  Mail,
-  MapPin,
-  CreditCard,
-  Wallet,
-  Briefcase,
-  TrendingUp,
-  BadgeCheck,
-  FileText,
 } from "lucide-react";
 import { submitLoanApplicationData } from "../services/sheetService";
 import { validateLoanApplication } from "../utils/validation";
@@ -39,16 +22,14 @@ const ALLOWED_LOAN_TYPES = [
 
 const ApplyLoan = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const queryLoan = new URLSearchParams(location.search).get("loan");
   const initialLoanType = ALLOWED_LOAN_TYPES.includes(queryLoan)
     ? queryLoan
     : "MSME Loan";
 
-  const [isSubmitted, setIsSubmitted] = useState(false);
-  const [applicationId, setApplicationId] = useState("");
-  const [submissionTime, setSubmissionTime] = useState("");
-  const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const [errors, setErrors] = useState({});
   const [formData, setFormData] = useState({
     fullName: "",
@@ -68,35 +49,6 @@ const ApplyLoan = () => {
       setFormData((prev) => ({ ...prev, loanType: queryLoan }));
     }
   }, [queryLoan]);
-
-  const handleCopyId = () => {
-    if (applicationId) {
-      navigator.clipboard.writeText(applicationId);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  };
-
-  const handlePrintReceipt = () => {
-    window.print();
-  };
-
-  const handleResetForm = () => {
-    setIsSubmitted(false);
-    setErrors({});
-    setFormData({
-      fullName: "",
-      email: "",
-      phone: "",
-      city: "",
-      employmentType: "Salaried",
-      monthlyIncome: "",
-      loanType: initialLoanType,
-      loanAmount: "",
-      message: "",
-      termsAccepted: false,
-    });
-  };
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -130,27 +82,50 @@ const ApplyLoan = () => {
 
     setLoading(true);
     setErrors({});
+    setSubmitError("");
 
     const generatedId = "UTK-" + Math.floor(100000 + Math.random() * 900000);
-    setApplicationId(generatedId);
-    setSubmissionTime(
-      new Date().toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true,
-      })
-    );
+    const submissionTime = new Date().toLocaleString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
 
-    await submitLoanApplicationData({
+    const result = await submitLoanApplicationData({
       applicationId: generatedId,
       ...validation.cleanedData,
     });
 
     setLoading(false);
-    setIsSubmitted(true);
+
+    if (!result || !result.success) {
+      setSubmitError(
+        "Unable to submit your enquiry right now. Please check your internet connection and try again."
+      );
+      return;
+    }
+
+    navigate("/thank-you", {
+      replace: true,
+      state: {
+        fromSubmit: true,
+        applicationId: generatedId,
+        submissionTime,
+        applicantSummary: {
+          fullName: validation.cleanedData.fullName,
+          phone: validation.cleanedData.phone,
+          email: validation.cleanedData.email,
+          city: validation.cleanedData.city,
+          employmentType: validation.cleanedData.employmentType,
+          monthlyIncome: validation.cleanedData.monthlyIncome,
+          loanType: validation.cleanedData.loanType,
+          loanAmount: validation.cleanedData.loanAmount,
+        },
+      },
+    });
   };
 
   return (
@@ -175,338 +150,7 @@ const ApplyLoan = () => {
 
       <section className="loan-section-padding">
         <div className="container">
-          <div
-            className={`loan-card-box ${isSubmitted ? "confirmation-container" : ""}`}
-          >
-            {isSubmitted ? (
-              <div className="success-screen-wrapper">
-                {/* SVG Animated Success Hero */}
-                <div className="success-hero">
-                  <div className="success-svg-wrap">
-                    <svg
-                      width="104"
-                      height="104"
-                      viewBox="0 0 104 104"
-                      fill="none"
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="success-svg"
-                    >
-                      <circle
-                        cx="52"
-                        cy="52"
-                        r="48"
-                        stroke="#F37022"
-                        strokeWidth="2"
-                        strokeDasharray="6 6"
-                        opacity="0.4"
-                        className="pulse-circle"
-                      />
-                      <circle cx="52" cy="52" r="42" fill="#ECFDF5" />
-                      <circle
-                        cx="52"
-                        cy="52"
-                        r="34"
-                        fill="url(#successGradient)"
-                      />
-                      <defs>
-                        <linearGradient
-                          id="successGradient"
-                          x1="18"
-                          y1="18"
-                          x2="86"
-                          y2="86"
-                          gradientUnits="userSpaceOnUse"
-                        >
-                          <stop stopColor="#10B981" />
-                          <stop offset="1" stopColor="#047857" />
-                        </linearGradient>
-                      </defs>
-                      <path d="M20 32L23 35L20 38L17 35Z" fill="#F37022" />
-                      <path d="M84 28L87 31L84 34L81 31Z" fill="#0A3871" />
-                      <path d="M16 70L18 72L16 74L14 72Z" fill="#10B981" />
-                      <path d="M88 72L90 74L88 76L86 74Z" fill="#F37022" />
-                      <circle cx="28" cy="20" r="2.5" fill="#F59E0B" />
-                      <circle cx="76" cy="20" r="2.5" fill="#10B981" />
-                      <path
-                        d="M42 53L49 60L64 44"
-                        stroke="#FFFFFF"
-                        strokeWidth="4.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </div>
-
-                  <div className="official-seal-pill">
-                    <BadgeCheck size={16} />
-                    <span>Official Enquiry Acknowledgement</span>
-                  </div>
-
-                  <h2 className="success-hero-title">
-                    Enquiry Recorded Successfully!
-                  </h2>
-                  <p className="success-hero-desc">
-                    Thank you, <strong>{formData.fullName}</strong>. Your
-                    enquiry has been logged with{" "}
-                    <strong>{COMPANY_CONFIG.legalEntityName}</strong> for KYC
-                    and CIBIL eligibility verification.
-                  </p>
-                </div>
-
-                {/* Application Reference ID Card */}
-                <div className="ref-id-card">
-                  <div className="ref-id-header">
-                    <div>
-                      <span className="ref-id-label">
-                        Enquiry Reference ID
-                      </span>
-                      <div className="ref-id-number-row">
-                        <h3 className="ref-id-val">{applicationId}</h3>
-                        <button
-                          type="button"
-                          onClick={handleCopyId}
-                          className="copy-id-btn"
-                          title="Copy Reference ID"
-                        >
-                          {copied ? (
-                            <>
-                              <Check size={13} style={{ color: "#10B981" }} />
-                              <span style={{ color: "#10B981" }}>Copied!</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy size={13} />
-                              <span>Copy</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="status-indicator-wrap">
-                      <span className="live-status-pill">
-                        <span className="pulsing-green-dot"></span> Under Review
-                      </span>
-                      <div className="submission-timestamp">
-                        <Clock size={12} /> {submissionTime || "Just now"}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="ref-card-footer">
-                    <span>
-                      {COMPANY_CONFIG.legalEntityName} &bull; Udyam:{" "}
-                      {COMPANY_CONFIG.udyamNumber}
-                    </span>
-                    <span className="ref-card-secure-tag">
-                      <ShieldCheck size={15} style={{ color: "#F37022" }} />{" "}
-                      256-Bit SSL Encrypted
-                    </span>
-                  </div>
-                </div>
-
-                {/* Digital Slip Details Grid */}
-                <div className="summary-slip-card">
-                  <div className="slip-section-title">
-                    <FileText size={16} style={{ color: "#F37022" }} />
-                    <span>Enquiry Summary Details</span>
-                  </div>
-
-                  <div className="summary-slip-grid">
-                    <div className="slip-tile">
-                      <span className="slip-tile-label">
-                        <User size={13} style={{ color: "#F37022" }} /> Full
-                        Name
-                      </span>
-                      <strong className="slip-tile-value">
-                        {formData.fullName}
-                      </strong>
-                    </div>
-
-                    <div className="slip-tile">
-                      <span className="slip-tile-label">
-                        <Phone size={13} style={{ color: "#F37022" }} /> Contact
-                        Number
-                      </span>
-                      <strong className="slip-tile-value">
-                        +91 {formData.phone}
-                      </strong>
-                    </div>
-
-                    <div className="slip-tile">
-                      <span className="slip-tile-label">
-                        <CreditCard size={13} style={{ color: "#F37022" }} />{" "}
-                        Loan Category
-                      </span>
-                      <strong className="slip-tile-value">
-                        {formData.loanType}
-                      </strong>
-                    </div>
-
-                    <div className="slip-tile highlight-gold">
-                      <span className="slip-tile-label">
-                        <Wallet size={13} style={{ color: "#F37022" }} />{" "}
-                        Requested Amount
-                      </span>
-                      <strong className="slip-tile-value">
-                        ₹
-                        {Number(formData.loanAmount || 0).toLocaleString(
-                          "en-IN"
-                        )}
-                      </strong>
-                    </div>
-
-                    <div className="slip-tile">
-                      <span className="slip-tile-label">
-                        <Mail size={13} style={{ color: "#F37022" }} /> Email
-                        Address
-                      </span>
-                      <strong className="slip-tile-value">
-                        {formData.email}
-                      </strong>
-                    </div>
-
-                    <div className="slip-tile">
-                      <span className="slip-tile-label">
-                        <MapPin size={13} style={{ color: "#F37022" }} /> City /
-                        District
-                      </span>
-                      <strong
-                        className="slip-tile-value"
-                        style={{ textTransform: "capitalize" }}
-                      >
-                        {formData.city}
-                      </strong>
-                    </div>
-
-                    <div className="slip-tile">
-                      <span className="slip-tile-label">
-                        <Briefcase size={13} style={{ color: "#F37022" }} />{" "}
-                        Employment Type
-                      </span>
-                      <strong className="slip-tile-value">
-                        {formData.employmentType}
-                      </strong>
-                    </div>
-
-                    <div className="slip-tile">
-                      <span className="slip-tile-label">
-                        <TrendingUp size={13} style={{ color: "#F37022" }} />{" "}
-                        Monthly Income
-                      </span>
-                      <strong className="slip-tile-value">
-                        {formData.monthlyIncome
-                          ? `₹${Number(formData.monthlyIncome).toLocaleString("en-IN")}`
-                          : "Not specified"}
-                      </strong>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 4-Step RBI-Compliant Verification Process */}
-                <div className="roadmap-card">
-                  <div className="slip-section-title">
-                    <Sparkles size={16} style={{ color: "#F37022" }} />
-                    <span>Next Steps (Subject to Eligibility)</span>
-                  </div>
-
-                  <div className="roadmap-grid">
-                    <div className="step-tile step-tile-completed">
-                      <div className="step-tile-top">
-                        <span className="step-badge-num completed">✓</span>
-                        <span className="step-title" style={{ color: "#065F46" }}>
-                          1. Logged
-                        </span>
-                      </div>
-                      <p className="step-desc">
-                        Enquiry recorded with reference {applicationId}.
-                      </p>
-                    </div>
-
-                    <div className="step-tile step-tile-active">
-                      <div className="step-tile-top">
-                        <span className="step-badge-num active">2</span>
-                        <span className="step-title" style={{ color: "#9A3412" }}>
-                          2. KYC &amp; CIBIL Review
-                        </span>
-                      </div>
-                      <p className="step-desc">
-                        Our support desk contacts{" "}
-                        <strong>+91 {formData.phone}</strong> during{" "}
-                        {COMPANY_CONFIG.workingHours} to verify documents and
-                        credit eligibility.
-                      </p>
-                    </div>
-
-                    <div className="step-tile">
-                      <div className="step-tile-top">
-                        <span className="step-badge-num upcoming">3</span>
-                        <span className="step-title">3. KFS &amp; Sanction</span>
-                      </div>
-                      <p className="step-desc">
-                        If eligible (CIBIL 650+), Key Fact Statement (KFS) &amp;
-                        sanction terms are issued.
-                      </p>
-                    </div>
-
-                    <div className="step-tile">
-                      <div className="step-tile-top">
-                        <span className="step-badge-num upcoming">4</span>
-                        <span className="step-title">4. Bank Disbursal</span>
-                      </div>
-                      <p className="step-desc">
-                        Direct transfer to your verified bank account upon
-                        agreement completion.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Security Tip Box */}
-                <div className="security-tip-card">
-                  <ShieldCheck
-                    size={22}
-                    style={{
-                      color: "#D97706",
-                      flexShrink: 0,
-                      marginTop: "2px",
-                    }}
-                  />
-                  <div>
-                    <strong>RBI &amp; Anti-Fraud Advisory:</strong>{" "}
-                    {COMPANY_CONFIG.legalEntityName} never demands advance
-                    processing fees, security deposits, OTPs, or UPI transfers
-                    before formal sanction. Verify all communication via{" "}
-                    <strong>{COMPANY_CONFIG.email}</strong> or{" "}
-                    <strong>{COMPANY_CONFIG.phoneDisplay}</strong>.
-                  </div>
-                </div>
-
-                {/* Action Buttons Row */}
-                <div className="receipt-actions-row">
-                  <button
-                    type="button"
-                    onClick={handlePrintReceipt}
-                    className="btn btn-outline"
-                  >
-                    <Printer size={16} /> Print / Save Slip
-                  </button>
-
-                  <a href={COMPANY_CONFIG.phoneTel} className="btn btn-secondary">
-                    <PhoneCall size={16} /> Helpline:{" "}
-                    {COMPANY_CONFIG.phoneDisplay}
-                  </a>
-
-                  <button
-                    type="button"
-                    onClick={handleResetForm}
-                    className="btn btn-primary"
-                  >
-                    Submit Another Enquiry
-                  </button>
-                </div>
-              </div>
-            ) : (
+          <div className="loan-card-box">
               <form onSubmit={handleSubmit} className="loan-form" noValidate>
                 <div className="loan-form-header">
                   <h3 className="text-primary mb-0">
@@ -516,6 +160,13 @@ const ApplyLoan = () => {
                     <Lock size={12} /> 256-Bit SSL Secure
                   </span>
                 </div>
+
+                {submitError && (
+                  <div className="field-error mb-4" role="alert">
+                    <AlertCircle size={16} />
+                    <span>{submitError}</span>
+                  </div>
+                )}
 
 
 
@@ -789,7 +440,6 @@ const ApplyLoan = () => {
                   )}
                 </button>
               </form>
-            )}
           </div>
         </div>
       </section>
