@@ -19,6 +19,8 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "lint": "oxlint apps packages",
+    "format": "prettier --write \"apps/**/*.{js,jsx,ts,tsx,css,json}\" \"packages/**/*.{js,jsx,ts,tsx,css,json}\"",
+    "format:check": "prettier --check \"apps/**/*.{js,jsx,ts,tsx,css,json}\" \"packages/**/*.{js,jsx,ts,tsx,css,json}\"",
     "test": "turbo run test",
     "test:unit": "pnpm --filter @utkarsh/contracts --filter @utkarsh/domain --filter @utkarsh/integrations --filter @utkarsh/web test",
     "test:integration": "pnpm --filter @utkarsh/api --filter @utkarsh/worker test",
@@ -34,6 +36,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "oxlint": "1.71.0",
+    "prettier": "^3.10.3",
     "turbo": "2.4.4",
     "typescript": "5.8.2"
   }

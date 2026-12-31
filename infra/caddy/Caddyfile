@@ -51,7 +51,7 @@ test-admin.utkarshfinance.net {
 
 test-s3.utkarshfinance.net {
 	import security_headers
-	reverse_proxy utkarsh-test-minio-1:9000
+	reverse_proxy utkarsh-test-s3-1:8333
 }
 
 # ==================== PRODUCTION (branch: release) ====================
@@ -97,5 +97,5 @@ admin.utkarshfinance.net {
 
 s3.utkarshfinance.net {
 	import security_headers
-	reverse_proxy utkarsh-prod-minio-1:9000
+	reverse_proxy utkarsh-prod-s3-1:8333
 }
