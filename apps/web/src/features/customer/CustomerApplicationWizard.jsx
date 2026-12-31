@@ -48,7 +48,6 @@ const STEP_KEYS = [
   'personal_contact',
   'address_geography',
   'employment_financial',
-  'documents_verification',
   'review_consent',
 ];
 
@@ -57,7 +56,6 @@ const WIZARD_STEPS = [
   { key: 'personal_contact', title: 'Personal & Contact', description: 'Applicant identity & confirmation' },
   { key: 'address_geography', title: 'Location & PIN Code', description: 'State, district, city & PIN' },
   { key: 'employment_financial', title: 'Employment & Income', description: 'Occupation & earnings band' },
-  { key: 'documents_verification', title: 'Document Checklist', description: 'Lender verification requirements' },
   { key: 'review_consent', title: 'Summary & Submit', description: 'Final review & declaration' },
 ];
 
@@ -264,7 +262,7 @@ export function NewCustomerApplicationPage() {
 export function CustomerApplicationWizardPage() {
   const { id, step = '1' } = useParams();
   const navigate = useNavigate();
-  const stepNum = Math.min(6, Math.max(1, Number(step) || 1));
+  const stepNum = Math.min(5, Math.max(1, Number(step) || 1));
   const stepKey = STEP_KEYS[stepNum - 1];
 
   const { data: meData } = useGetMeQuery();
@@ -418,7 +416,7 @@ export function CustomerApplicationWizardPage() {
       if (!String(p.employmentCategory || '').trim()) {
         errs.employmentCategory = 'Please select an employment / business category.';
       }
-    } else if (sNum === 6) {
+    } else if (sNum === 5) {
       if (!p.consentAccepted) {
         errs.consentAccepted = 'Please accept the declaration & consent checkbox to submit.';
       }
@@ -451,7 +449,7 @@ export function CustomerApplicationWizardPage() {
       setLocalVersion(res.data.application.version);
       setLastSavedAt(new Date().toLocaleTimeString('en-IN'));
       setFieldErrors({});
-      if (goNext && stepNum < 6) {
+      if (goNext && stepNum < 5) {
         navigate(`/customer/applications/${app.id}/edit/${stepNum + 1}`);
       }
     } catch (err) {
@@ -465,7 +463,7 @@ export function CustomerApplicationWizardPage() {
   const handleSubmitApplication = async (e) => {
     e.preventDefault();
     setSaveError('');
-    const errs = validateCurrentStep(6);
+    const errs = validateCurrentStep(5);
     if (Object.keys(errs).length > 0) {
       setSaveError('Please accept the required declaration & consent before submitting.');
       return;
@@ -520,7 +518,7 @@ export function CustomerApplicationWizardPage() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <strong style={{ fontSize: 13.5, color: 'var(--uf-navy)' }}>Application Steps</strong>
             <span className="uf-tabular" style={{ fontSize: 12, color: 'var(--uf-muted)' }}>
-              Step {stepNum} of 6
+              Step {stepNum} of 5
             </span>
           </div>
 
@@ -571,7 +569,7 @@ export function CustomerApplicationWizardPage() {
           >
             <div>
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--uf-orange)', textTransform: 'uppercase' }}>
-                Step {stepNum} of 6
+                Step {stepNum} of 5
               </div>
               <h2 style={{ margin: '2px 0 0', fontSize: 20, color: 'var(--uf-navy)' }}>
                 {WIZARD_STEPS[stepNum - 1].title}
@@ -901,31 +899,6 @@ export function CustomerApplicationWizardPage() {
           )}
 
           {stepNum === 5 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="uf-banner-compliance">
-                <strong>Lender-Managed KYC &amp; Document Policy:</strong> Sensitive identity and financial documents are routed via authorized lender-owned verification flows when enabled. No raw Aadhaar or banking credentials are stored here.
-              </div>
-              {docReqs.length === 0 ? (
-                <EmptyState
-                  title="Standard Lender Checklist"
-                  description="Your assigned lending partner confirms product-specific KYC documents after intake review."
-                />
-              ) : (
-                <DocumentChecklist
-                  items={docReqs.map((d) => ({
-                    requirementCode: d.title,
-                    documentCategory: d.documentCategory,
-                    status: 'LENDER_MANAGED',
-                    lenderManaged: d.lenderManagedOnly ?? true,
-                    isMandatory: d.isMandatory,
-                    notesSafe: d.reason,
-                  }))}
-                />
-              )}
-            </div>
-          )}
-
-          {stepNum === 6 && (
             <form onSubmit={handleSubmitApplication} style={{ display: 'grid', gap: 16 }}>
               <div
                 style={{
@@ -1014,7 +987,7 @@ export function CustomerApplicationWizardPage() {
                 <button
                   type="button"
                   className="btn btn-outline"
-                  onClick={() => navigate(`/customer/applications/${app.id}/edit/5`)}
+                  onClick={() => navigate(`/customer/applications/${app.id}/edit/4`)}
                 >
                   <ArrowLeft size={14} /> Previous Step
                 </button>
@@ -1029,7 +1002,7 @@ export function CustomerApplicationWizardPage() {
             </form>
           )}
 
-          {stepNum < 6 && (
+          {stepNum < 5 && (
             <div
               style={{
                 display: 'flex',
@@ -1099,7 +1072,10 @@ export function CustomerApplicationTrackPage() {
   }
 
   const app = data.data.application;
-  const openRequest = app.requests.find((r) => r.status === 'OPEN');
+  const infoRequests = app.requests ?? app.infoRequests ?? [];
+  const statusHistory = app.statusHistory ?? app.timeline ?? [];
+  const documents = app.documents ?? [];
+  const openRequest = infoRequests.find((r) => r.status === 'OPEN');
 
   return (
     <div style={{ display: 'grid', gap: 18 }}>
@@ -1183,11 +1159,11 @@ export function CustomerApplicationTrackPage() {
       >
         <div className="uf-card" style={{ display: 'grid', gap: 12 }}>
           <h3 style={{ margin: 0, fontSize: 16, color: 'var(--uf-navy)' }}>Application Timeline</h3>
-          {app.statusHistory.length === 0 ? (
+          {statusHistory.length === 0 ? (
             <EmptyState title="No status updates yet" />
           ) : (
             <ActivityTimeline
-              items={app.statusHistory.map((h) => ({
+              items={statusHistory.map((h) => ({
                 id: h.id,
                 title: h.toStatus.replace(/_/g, ' '),
                 subtitle: h.customerSafeNote || null,
@@ -1200,11 +1176,14 @@ export function CustomerApplicationTrackPage() {
         </div>
 
         <div className="uf-card" style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-          <h3 style={{ margin: 0, fontSize: 16, color: 'var(--uf-navy)' }}>Document Verification Checklist</h3>
-          {app.documents.length === 0 ? (
-            <EmptyState title="Checklist created on intake" description="Product document requirements update automatically after intake verification." />
+          <h3 style={{ margin: 0, fontSize: 16, color: 'var(--uf-navy)' }}>Documents &amp; Next Steps</h3>
+          {documents.length === 0 ? (
+            <EmptyState
+              title="No documents uploaded yet"
+              description="Our team will contact you if any supporting verification documents are needed."
+            />
           ) : (
-            <DocumentChecklist items={app.documents} />
+            <DocumentChecklist items={documents} />
           )}
 
           {!['WITHDRAWN', 'CLOSED'].includes(app.status) && (
