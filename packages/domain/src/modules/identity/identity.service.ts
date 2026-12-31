@@ -191,8 +191,8 @@ export function IdentityService(
             variables: {
               minutes: String(Math.round(otpTtl / 60)),
             },
-            // Only non-production sandbox transport uses transient OTP delivery
-            ephemeralOtpRef: config.nodeEnv === 'production' ? undefined : otp,
+            // Deliver OTP transiently to the outbox worker (never returned in API responses or logs)
+            ephemeralOtpRef: otp,
           },
         }),
         tx
