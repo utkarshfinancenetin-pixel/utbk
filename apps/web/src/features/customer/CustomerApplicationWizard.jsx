@@ -309,6 +309,12 @@ export function CustomerApplicationWizardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app?.id, meData?.data?.user?.fullName]);
 
+  useEffect(() => {
+    if (app?.version && app.version > localVersion) {
+      setLocalVersion(app.version);
+    }
+  }, [app?.version, localVersion]);
+
   const selectedState = stepPayloads.address_geography.stateCode || 'GJ';
   const selectedDistrict = stepPayloads.address_geography.districtId || '';
   const pincodeQuery = stepPayloads.address_geography.pincode || '';
@@ -428,10 +434,11 @@ export function CustomerApplicationWizardPage() {
       setFieldErrors({});
     }
     try {
+      const expectedVersion = Math.max(localVersion, app?.version ?? 1);
       const res = await saveStep({
         id: app.id,
         stepKey,
-        expectedVersion: localVersion,
+        expectedVersion,
         isComplete: goNext ? true : Object.keys(validateCurrentStep(stepNum)).length === 0,
         payload: stepPayloads[stepKey],
       }).unwrap();
@@ -442,6 +449,9 @@ export function CustomerApplicationWizardPage() {
         navigate(`/customer/applications/${app.id}/edit/${stepNum + 1}`);
       }
     } catch (err) {
+      if (err?.status === 409) {
+        refetch();
+      }
       setSaveError(getApiErrorMessage(err, 'Unable to save step'));
     }
   };
@@ -455,10 +465,11 @@ export function CustomerApplicationWizardPage() {
       return;
     }
     try {
+      const expectedVersion = Math.max(localVersion, app?.version ?? 1);
       const stepSave = await saveStep({
         id: app.id,
         stepKey: 'review_consent',
-        expectedVersion: localVersion,
+        expectedVersion,
         isComplete: true,
         payload: stepPayloads.review_consent,
       }).unwrap();
