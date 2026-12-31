@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { City, State } from 'country-state-city';
+import { SearchableSelect } from '../../components/SearchableSelect';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -590,7 +591,6 @@ export function CustomerApplicationWizardPage() {
   };
 
   const pincodeHints = livePinHints.length > 0 ? livePinHints : pinSearchRes?.data?.pincodes ?? [];
-  const docReqs = formDefRes?.data?.form?.documentRequirements ?? [];
 
   return (
     <div style={{ display: 'grid', gap: 16 }}>
@@ -793,80 +793,73 @@ export function CustomerApplicationWizardPage() {
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="grid md-grid-2 gap-4">
                 <FormField id="st3State" label="State / UT" required>
-                  <select
+                  <SearchableSelect
                     id="st3State"
-                    className="form-select"
-                    style={invalidStyle('stateCode')}
                     value={stepPayloads.address_geography.stateCode || ''}
-                    onChange={(e) =>
+                    placeholder="Select State / UT"
+                    searchPlaceholder="Search state (e.g. Gujarat, Bihar)..."
+                    invalid={Boolean(fieldErrors.stateCode)}
+                    options={states.map((s) => ({
+                      value: s.code,
+                      label: `${s.name} (${s.code})`,
+                    }))}
+                    onChange={(val) =>
                       updateCurrentPayload({
-                        stateCode: e.target.value,
+                        stateCode: val,
                         districtId: '',
                         districtName: '',
                         cityId: '',
                         cityName: '',
                       })
                     }
-                  >
-                    {states.map((s) => (
-                      <option key={s.code} value={s.code}>
-                        {s.name} ({s.code})
-                      </option>
-                    ))}
-                  </select>
+                  />
                   {renderFieldErr('stateCode')}
                 </FormField>
 
                 <FormField id="st3Dist" label="District" required>
-                  <select
+                  <SearchableSelect
                     id="st3Dist"
-                    className="form-select"
-                    style={invalidStyle('districtId')}
                     value={stepPayloads.address_geography.districtId || ''}
-                    onChange={(e) => {
-                      const found = districts.find((d) => d.id === e.target.value);
+                    placeholder="Select District"
+                    searchPlaceholder="Search district..."
+                    invalid={Boolean(fieldErrors.districtId)}
+                    options={districts.map((d) => ({
+                      value: d.id,
+                      label: d.name,
+                    }))}
+                    onChange={(val, opt) =>
                       updateCurrentPayload({
-                        districtId: e.target.value,
-                        districtName: found?.name || '',
+                        districtId: val,
+                        districtName: opt?.label || val,
                         cityId: '',
                         cityName: '',
-                      });
-                    }}
-                  >
-                    <option value="">Select District</option>
-                    {districts.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
+                      })
+                    }
+                  />
                   {renderFieldErr('districtId')}
                 </FormField>
 
                 <FormField id="st3City" label="City / Town" required>
-                  <select
+                  <SearchableSelect
                     id="st3City"
-                    className="form-select"
-                    style={invalidStyle('cityId')}
                     value={stepPayloads.address_geography.cityId || ''}
-                    onChange={(e) => {
-                      const val = e.target.value;
+                    placeholder="Select City / Town"
+                    searchPlaceholder="Search city or town..."
+                    allowCustom
+                    customLabel="Other (Enter manually)"
+                    invalid={Boolean(fieldErrors.cityId)}
+                    options={cities.map((c) => ({
+                      value: c.id,
+                      label: c.name,
+                    }))}
+                    onChange={(val, opt) => {
                       if (val === '__custom__') {
                         updateCurrentPayload({ cityId: '__custom__', cityName: '' });
                         return;
                       }
-                      const found = cities.find((c) => c.id === val);
-                      updateCurrentPayload({ cityId: val, cityName: found?.name || '' });
+                      updateCurrentPayload({ cityId: val, cityName: opt?.label || val });
                     }}
-                  >
-                    <option value="">Select City</option>
-                    {cities.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                    <option value="__custom__">Other (Enter manually)</option>
-                  </select>
+                  />
                   {stepPayloads.address_geography.cityId === '__custom__' && (
                     <input
                       id="st3CityCustom"
