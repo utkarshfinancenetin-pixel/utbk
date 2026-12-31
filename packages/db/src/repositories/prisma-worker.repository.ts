@@ -12,6 +12,16 @@ export function PrismaWorkerRepository(prisma: PrismaClient) {
       return u?.id ?? null;
     },
 
+    async findUserContacts(
+      userId: string
+    ): Promise<{ fullName: string; email: string | null; mobile: string | null } | null> {
+      const u = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { fullName: true, email: true, mobile: true },
+      });
+      return u ?? null;
+    },
+
     async createInAppNotification(input: {
       userId: string;
       title: string;

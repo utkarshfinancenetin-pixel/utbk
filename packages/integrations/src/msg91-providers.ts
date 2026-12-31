@@ -320,10 +320,21 @@ export function Msg91WhatsAppProvider(config: Msg91WhatsAppConfig): WhatsAppProv
     name,
     async sendTemplate(input: SendTemplateInput): Promise<DeliveryResult> {
       const to = normalizeMsg91Phone(input.to);
-      const components: Record<string, { type: 'text'; value: string }> = {};
-      Object.values(input.variables).forEach((val, idx) => {
-        components[`body_${idx + 1}`] = { type: 'text', value: String(val) };
-      });
+      const components: Record<string, { type: 'text' | 'image'; value: string }> = {};
+      if (input.variables.headerImageUrl) {
+        components.header_1 = {
+          type: 'image',
+          value: String(input.variables.headerImageUrl),
+        };
+      }
+      let bodyIdx = 1;
+      for (const [key, val] of Object.entries(input.variables)) {
+        if (key === 'headerImageUrl' || key === 'subject' || key === 'body' || key === 'html') {
+          continue;
+        }
+        components[`body_${bodyIdx}`] = { type: 'text', value: String(val) };
+        bodyIdx += 1;
+      }
 
       const json = await postMsg91Json(
         `${baseUrl}/api/v5/whatsapp/whatsapp-outbound-message/bulk/`,
