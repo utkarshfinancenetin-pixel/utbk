@@ -402,8 +402,14 @@ export function CustomerApplicationWizardPage() {
       if (!p.districtId && !String(p.districtName || '').trim()) {
         errs.districtId = 'Please select a District.';
       }
-      if (!p.cityId && !String(p.cityName || '').trim()) {
-        errs.cityId = 'Please select a City / Town.';
+      if (
+        (!p.cityId && !String(p.cityName || '').trim()) ||
+        (p.cityId === '__custom__' && String(p.cityName || '').trim().length < 2)
+      ) {
+        errs.cityId =
+          p.cityId === '__custom__'
+            ? 'Please enter your city / town name.'
+            : 'Please select a City / Town.';
       }
       if (!/^\d{6}$/.test(String(p.pincode || ''))) {
         errs.pincode = 'Enter a valid 6-digit Indian PIN code.';
@@ -751,8 +757,13 @@ export function CustomerApplicationWizardPage() {
                     style={invalidStyle('cityId')}
                     value={stepPayloads.address_geography.cityId || ''}
                     onChange={(e) => {
-                      const found = cities.find((c) => c.id === e.target.value);
-                      updateCurrentPayload({ cityId: e.target.value, cityName: found?.name || '' });
+                      const val = e.target.value;
+                      if (val === '__custom__') {
+                        updateCurrentPayload({ cityId: '__custom__', cityName: '' });
+                        return;
+                      }
+                      const found = cities.find((c) => c.id === val);
+                      updateCurrentPayload({ cityId: val, cityName: found?.name || '' });
                     }}
                   >
                     <option value="">Select City</option>
@@ -761,7 +772,18 @@ export function CustomerApplicationWizardPage() {
                         {c.name}
                       </option>
                     ))}
+                    <option value="__custom__">Other (Enter manually)</option>
                   </select>
+                  {stepPayloads.address_geography.cityId === '__custom__' && (
+                    <input
+                      id="st3CityCustom"
+                      className="form-input"
+                      style={{ marginTop: 8, ...(invalidStyle('cityId') || {}) }}
+                      value={stepPayloads.address_geography.cityName || ''}
+                      onChange={(e) => updateCurrentPayload({ cityName: e.target.value })}
+                      placeholder="Enter your city / town name"
+                    />
+                  )}
                   {renderFieldErr('cityId')}
                 </FormField>
 
