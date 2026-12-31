@@ -34,7 +34,11 @@ COPY packages/testing ./packages/testing
 COPY apps/worker ./apps/worker
 
 RUN pnpm --filter @utkarsh/worker... build
-RUN pnpm --filter @utkarsh/worker --prod deploy /prod/worker
+RUN pnpm --filter @utkarsh/worker --prod deploy /prod/worker \
+  && PRISMA_GEN="$(find /app/node_modules/.pnpm -path '*/@prisma+client@*/node_modules/.prisma' -type d | head -n 1)" \
+  && PRISMA_DST="$(find /prod/worker/node_modules/.pnpm -path '*/@prisma+client@*/node_modules' -type d | head -n 1)" \
+  && test -n "$PRISMA_GEN" && test -n "$PRISMA_DST" \
+  && cp -r "$PRISMA_GEN" "$PRISMA_DST/.prisma"
 
 FROM node:${NODE_VERSION} AS runner
 ENV NODE_ENV=production

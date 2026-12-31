@@ -1,5 +1,14 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalPassThroughEnv": [
+    "DATABASE_URL",
+    "REDIS_URL",
+    "NODE_ENV",
+    "AUTH_SESSION_SECRET",
+    "AUTH_REFRESH_SECRET",
+    "AUTH_MFA_ENCRYPTION_KEY",
+    "OTP_PEPPER"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
