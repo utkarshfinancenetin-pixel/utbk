@@ -1,0 +1,38 @@
+import {
+  COOKIE_NAMES,
+  HTTP_HEADERS,
+  HTTP_STATUS,
+  PAGINATION_DEFAULTS,
+  RATE_LIMIT_PRESETS,
+} from '@utkarsh/contracts';
+
+export { COOKIE_NAMES, HTTP_HEADERS, HTTP_STATUS, PAGINATION_DEFAULTS, RATE_LIMIT_PRESETS };
+
+export const API_CONSTANTS = {
+  SERVICE_NAME: 'utkarsh-api',
+  API_V1_PREFIX: '/api/v1',
+  JSON_BODY_LIMIT: '1mb',
+  TRUST_PROXY_HOPS: 1,
+  REQUEST_ID_PATTERN: /^[a-zA-Z0-9_-]{8,64}$/,
+  ALLOWED_CORS_METHODS: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'] as const,
+  SSE_HINT_INTERVAL_MS: 10_000,
+  SSE_KEEPALIVE_INTERVAL_MS: 25_000,
+  CSRF_EXEMPT_METHODS: new Set(['GET', 'HEAD', 'OPTIONS']),
+} as const;
+
+export const API_RATE_LIMITS = {
+  AUTH: {
+    keyPrefix: RATE_LIMIT_PRESETS.AUTH.keyPrefix,
+    testMax: 250,
+    prodMax: RATE_LIMIT_PRESETS.AUTH.max,
+    windowSeconds: RATE_LIMIT_PRESETS.AUTH.windowSeconds,
+  },
+  OTP: {
+    keyPrefix: RATE_LIMIT_PRESETS.OTP.keyPrefix,
+    testMax: 50,
+    prodMax: RATE_LIMIT_PRESETS.OTP.max,
+    windowSeconds: RATE_LIMIT_PRESETS.OTP.windowSeconds,
+  },
+  PUBLIC_ENQUIRY: RATE_LIMIT_PRESETS.PUBLIC_ENQUIRY,
+  PUBLIC_GRIEVANCE: RATE_LIMIT_PRESETS.PUBLIC_GRIEVANCE,
+} as const;

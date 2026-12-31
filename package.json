@@ -1,28 +1,40 @@
 {
-  "name": "utkarsh-finance",
+  "name": "utkarsh-finance-monorepo",
   "private": true,
-  "version": "0.0.0",
-  "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "lint": "oxlint",
-    "preview": "vite preview"
+  "version": "1.0.0",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=9.15.0"
   },
-  "dependencies": {
-    "lucide-react": "^1.27.0",
-    "react": "^19.2.7",
-    "react-dom": "^19.2.7",
-    "react-icons": "^5.7.0",
-    "react-router-dom": "^7.18.2",
-    "validator": "^13.15.35",
-    "zod": "^4.6.7"
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:services": "turbo run dev --parallel",
+    "dev:web": "turbo run dev --filter=@utkarsh/web",
+    "dev:staff": "turbo run dev --filter=@utkarsh/staff",
+    "dev:admin": "turbo run dev --filter=@utkarsh/admin",
+    "dev:api": "turbo run dev --filter=@utkarsh/api",
+    "dev:worker": "turbo run dev --filter=@utkarsh/worker",
+    "start": "node scripts/dev.mjs",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "oxlint apps packages",
+    "test": "turbo run test",
+    "test:unit": "pnpm --filter @utkarsh/contracts --filter @utkarsh/domain --filter @utkarsh/integrations --filter @utkarsh/web test",
+    "test:integration": "pnpm --filter @utkarsh/api --filter @utkarsh/worker test",
+    "test:e2e": "playwright test",
+    "db:generate": "pnpm --filter @utkarsh/db generate",
+    "db:migrate": "pnpm --filter @utkarsh/db migrate",
+    "db:seed": "pnpm --filter @utkarsh/db seed",
+    "db:studio": "pnpm --filter @utkarsh/db prisma:studio",
+    "bootstrap:admin": "pnpm --filter @utkarsh/db bootstrap:admin",
+    "infra:up": "docker compose -f infra/compose/docker-compose.yml up -d",
+    "infra:down": "docker compose -f infra/compose/docker-compose.yml down"
   },
   "devDependencies": {
-    "@types/react": "^19.2.17",
-    "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^6.0.3",
-    "oxlint": "^1.71.0",
-    "vite": "^8.1.1"
+    "@playwright/test": "^1.66.1",
+    "oxlint": "1.71.0",
+    "turbo": "2.4.4",
+    "typescript": "5.8.2"
   }
 }

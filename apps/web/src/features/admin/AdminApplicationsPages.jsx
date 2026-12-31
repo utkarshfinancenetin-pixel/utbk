@@ -1,0 +1,712 @@
+import React, { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Eye,
+  Lock,
+  MessageSquarePlus,
+  ShieldCheck,
+  UserCheck,
+} from 'lucide-react';
+import { formatInrFromPaise, formatIstDateTime } from '@utkarsh/contracts';
+import {
+  ActivityTimeline,
+  ApplicationStatusTracker,
+  DataTable,
+  DocumentChecklist,
+  EmptyState,
+  ErrorState,
+  FilterBar,
+  FormField,
+  LoadingSkeleton,
+  PageHeader,
+  SearchInput,
+  StatusBadge,
+} from '@utkarsh/ui';
+import {
+  useAddAdminApplicationNoteMutation,
+  useGetAdminApplicationDetailQuery,
+  useGetAdminApplicationsQuery,
+  useGetAdminCustomerDetailQuery,
+  useGetAdminPaymentsQuery,
+  useGetAdminSupportTicketsQuery,
+  useRecordAdminLenderOutcomeMutation,
+  useRequestAdminApplicationInfoMutation,
+  useTransitionAdminApplicationMutation,
+} from '../../api/baseApi';
+import { getApiErrorMessage } from '../../errors';
+
+const CASE_TABS = [
+  { key: 'overview', label: 'Overview' },
+  { key: 'customer', label: 'Customer Details' },
+  { key: 'application', label: 'Application Details' },
+  { key: 'documents', label: 'Documents' },
+  { key: 'staff', label: 'Assigned Staff' },
+  { key: 'communications', label: 'Communication History' },
+  { key: 'transactions', label: 'Verified Transactions' },
+  { key: 'tickets', label: 'Support Tickets' },
+  { key: 'activity', label: 'Activity Timeline' },
+];
+
+export function AdminApplicationsPage() {
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [productSlug, setProductSlug] = useState('');
+  const [offset, setOffset] = useState(0);
+  const limit = 25;
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchInput);
+      setOffset(0);
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const { data, isLoading, isError, error, refetch } = useGetAdminApplicationsQuery({
+    limit,
+    offset,
+    ...(search.trim() ? { search: search.trim() } : {}),
+    ...(status ? { status } : {}),
+    ...(productSlug ? { productSlug } : {}),
+  });
+
+  const items = data?.data?.items ?? [];
+  const total = data?.meta?.pagination?.total ?? items.length;
+
+  const columns = [
+    {
+      key: 'reference',
+      header: 'App Ref',
+      sortable: true,
+      sortValue: (a) => a.referenceCode,
+      render: (a) => <strong className="uf-tabular" style={{ color: 'var(--uf-navy)' }}>{a.referenceCode}</strong>,
+    },
+    {
+      key: 'applicant',
+      header: 'Applicant',
+      sortable: true,
+      sortValue: (a) => a.customerName,
+      render: (a) => (
+        <div>
+          <strong>{a.customerName}</strong>
+          <div className="uf-tabular" style={{ fontSize: 12, color: 'var(--uf-muted)' }}>{a.customerMobileMasked}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'product',
+      header: 'Product & Amount',
+      sortable: true,
+      sortValue: (a) => a.requestedAmountPaise,
+      render: (a) => (
+        <div>
+          <div>{a.productTitle}</div>
+          <strong className="uf-tabular" style={{ fontSize: 12.5 }}>
+            {formatInrFromPaise(a.requestedAmountPaise)}
+          </strong>
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Stage',
+      sortable: true,
+      sortValue: (a) => a.status,
+      render: (a) => <StatusBadge status={a.status} />,
+    },
+    {
+      key: 'completeness',
+      header: 'Completeness',
+      render: (a) => <span className="uf-tabular">{a.completenessPercent}%</span>,
+    },
+    {
+      key: 'staff',
+      header: 'Assigned Staff',
+      render: (a) => a.assignedStaffName || <span style={{ color: 'var(--uf-muted)' }}>Unassigned</span>,
+    },
+    {
+      key: 'updated',
+      header: 'Updated (IST)',
+      sortable: true,
+      sortValue: (a) => a.updatedAt,
+      render: (a) => <span className="uf-tabular" style={{ fontSize: 12.5 }}>{formatIstDateTime(a.updatedAt)}</span>,
+    },
+    {
+      key: 'action',
+      header: 'Action',
+      align: 'right',
+      render: (a) => (
+        <Link to={`/admin/applications/${a.id}`} className="btn btn-outline btn-sm">
+          <Eye size={14} /> Open Case
+        </Link>
+      ),
+    },
+  ];
+
+  return (
+    <div style={{ display: 'grid', gap: 16 }}>
+      <PageHeader
+        title="Applications &amp; Case Review Queue"
+        subtitle="Inspect submissions, verify completeness, request customer clarifications, and record lender decisions."
+      />
+
+      <FilterBar>
+        <div style={{ minWidth: 220, flex: '1 1 240px' }}>
+          <SearchInput
+            value={searchInput}
+            onChange={setSearchInput}
+            placeholder="Search reference code or customer name..."
+            ariaLabel="Search applications"
+          />
+        </div>
+        <select
+          aria-label="Filter applications by status"
+          className="form-select"
+          style={{ width: 'auto', minWidth: 180 }}
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setOffset(0);
+          }}
+        >
+          <option value="">All Stages</option>
+          <option value="DRAFT">Draft</option>
+          <option value="SUBMITTED">Submitted</option>
+          <option value="INTAKE_REVIEW">Intake Review</option>
+          <option value="DOCUMENTS_REQUIRED">Documents Required</option>
+          <option value="READY_FOR_AUTHORIZED_LENDER">Ready for Lender</option>
+          <option value="SENT_TO_LENDER">Sent to Lender</option>
+          <option value="LENDER_CONFIRMED_APPROVED">Lender Confirmed Approved</option>
+          <option value="LENDER_CONFIRMED_DECLINED">Lender Confirmed Declined</option>
+          <option value="CLOSED">Closed</option>
+        </select>
+        <select
+          aria-label="Filter applications by product"
+          className="form-select"
+          style={{ width: 'auto', minWidth: 170 }}
+          value={productSlug}
+          onChange={(e) => {
+            setProductSlug(e.target.value);
+            setOffset(0);
+          }}
+        >
+          <option value="">All Products</option>
+          <option value="msme-loan">MSME Loan</option>
+          <option value="personal-loan">Personal Loan</option>
+          <option value="home-loan">Home Loan</option>
+          <option value="business-loan">Business Loan</option>
+        </select>
+      </FilterBar>
+
+      {isLoading && <LoadingSkeleton variant="table" rows={6} />}
+      {isError && (
+        <ErrorState
+          message={getApiErrorMessage(error, 'Unable to load applications')}
+          onRetry={refetch}
+        />
+      )}
+      {!isLoading && !isError && (
+        <DataTable
+          columns={columns}
+          rows={items}
+          rowKey={(a) => a.id}
+          emptyTitle="No customer applications matching filter"
+          emptyDescription="Submitted customer applications and active drafts appear here."
+          pagination={{ total, limit, offset, onOffsetChange: setOffset }}
+        />
+      )}
+    </div>
+  );
+}
+
+export function AdminApplicationReviewPage() {
+  const { id } = useParams();
+  const { data, isLoading, isError, error, refetch } = useGetAdminApplicationDetailQuery(id);
+  const app = data?.data?.application;
+
+  const { data: customerDetailRes } = useGetAdminCustomerDetailQuery(app?.customerId, {
+    skip: !app?.customerId,
+  });
+  const { data: paymentsRes } = useGetAdminPaymentsQuery(
+    { search: app?.referenceCode, limit: 20 },
+    { skip: !app?.referenceCode }
+  );
+  const { data: ticketsRes } = useGetAdminSupportTicketsQuery(
+    { search: app?.referenceCode, limit: 20 },
+    { skip: !app?.referenceCode }
+  );
+
+  const [addNote, { isLoading: addingNote }] = useAddAdminApplicationNoteMutation();
+  const [requestInfo, { isLoading: requestingInfo }] = useRequestAdminApplicationInfoMutation();
+  const [transitionStatus, { isLoading: transitioning }] = useTransitionAdminApplicationMutation();
+  const [recordOutcome, { isLoading: recordingOutcome }] = useRecordAdminLenderOutcomeMutation();
+
+  const [tab, setTab] = useState('overview');
+  const [noteVis, setNoteVis] = useState('INTERNAL_ONLY');
+  const [noteBody, setNoteBody] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
+  const [nextStatus, setNextStatus] = useState('INTAKE_REVIEW');
+  const [transReason, setTransReason] = useState('');
+  const [lenderOutcomeVal, setLenderOutcomeVal] = useState('APPROVED');
+  const [evidenceRef, setEvidenceRef] = useState('');
+  const [sanctionRupees, setSanctionRupees] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+
+  if (isLoading) return <LoadingSkeleton variant="detail" rows={5} />;
+  if (isError || !app) {
+    return (
+      <ErrorState
+        message={getApiErrorMessage(error, 'Unable to load application case')}
+        onRetry={refetch}
+      />
+    );
+  }
+
+  const handleAddNote = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    try {
+      await addNote({ id: app.id, visibility: noteVis, body: noteBody }).unwrap();
+      setNoteBody('');
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err, 'Unable to add note'));
+    }
+  };
+
+  const handleInfoRequest = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    try {
+      await requestInfo({ id: app.id, requestType: 'MISSING_INFORMATION', messageToCustomer: infoMsg }).unwrap();
+      setInfoMsg('');
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err, 'Unable to send request'));
+    }
+  };
+
+  const handleTransition = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    try {
+      await transitionStatus({
+        id: app.id,
+        toStatus: nextStatus,
+        reason: transReason,
+        expectedVersion: app.version,
+      }).unwrap();
+      setTransReason('');
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err, 'Transition failed'));
+    }
+  };
+
+  const linkedPayments = paymentsRes?.data?.items ?? [];
+  const linkedTickets = ticketsRes?.data?.items ?? [];
+  const customerProfile = customerDetailRes?.data?.customer;
+  const customerApps = customerDetailRes?.data?.applications ?? [];
+  const notes = app.notes ?? app.internalNotes ?? [];
+  const steps = app.steps ?? [];
+  const documents = app.documents ?? [];
+  const infoRequests = app.requests ?? app.infoRequests ?? [];
+  const statusHistory = app.statusHistory ?? app.timeline ?? [];
+  const customerSafeNotes = notes.filter((n) => n.visibility === 'CUSTOMER_SAFE');
+
+  return (
+    <div style={{ display: 'grid', gap: 18 }}>
+      <PageHeader
+        title={`${app.referenceCode} • ${app.productTitle}`}
+        subtitle={`${app.customerName} (${app.customerMobileMasked}) • Requested ${formatInrFromPaise(app.requestedAmountPaise)}`}
+        actions={
+          <>
+            <StatusBadge status={app.status} />
+            <Link to="/admin/applications" className="btn btn-outline btn-sm">
+              <ArrowLeft size={14} /> Applications Queue
+            </Link>
+          </>
+        }
+      />
+
+      <div className="uf-card" style={{ display: 'grid', gap: 14 }}>
+        <ApplicationStatusTracker status={app.status} />
+
+        <div className="uf-tabs" role="tablist" aria-label="Case management sections">
+          {CASE_TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.key}
+              onClick={() => setTab(t.key)}
+              className={`uf-tab-btn ${tab === t.key ? 'active' : ''}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {errorMsg && <ErrorState message={errorMsg} />}
+
+      {tab === 'overview' && (
+        <div className="uf-two-col">
+          <div className="uf-card" style={{ display: 'grid', gap: 16 }}>
+            <h3 style={{ margin: 0, color: 'var(--uf-navy)' }}>Operational Workflow Actions</h3>
+
+            <form onSubmit={handleTransition} style={{ borderBottom: '1px solid var(--uf-border)', paddingBottom: 14, display: 'grid', gap: 8 }}>
+              <FormField id="admNextSt" label="Update Review Stage">
+                <select id="admNextSt" className="form-select" value={nextStatus} onChange={(e) => setNextStatus(e.target.value)}>
+                  <option value="INTAKE_REVIEW">Intake Review</option>
+                  <option value="DOCUMENTS_REQUIRED">Documents / Info Required</option>
+                  <option value="READY_FOR_AUTHORIZED_LENDER">Ready for Authorized Lender</option>
+                  <option value="CLOSED">Closed</option>
+                </select>
+              </FormField>
+              <input className="form-input" placeholder="Audit reason..." value={transReason} onChange={(e) => setTransReason(e.target.value)} required minLength={3} />
+              <button type="submit" disabled={transitioning} className="btn btn-primary btn-sm">
+                Update Stage
+              </button>
+            </form>
+
+            <form onSubmit={handleInfoRequest} style={{ borderBottom: '1px solid var(--uf-border)', paddingBottom: 14, display: 'grid', gap: 8 }}>
+              <FormField id="admInfoReq" label="Request Missing Information (Customer-Safe)">
+                <textarea id="admInfoReq" rows={2} className="form-textarea" value={infoMsg} onChange={(e) => setInfoMsg(e.target.value)} required minLength={5} placeholder="Specify what information the customer needs to provide..." />
+              </FormField>
+              <button type="submit" disabled={requestingInfo} className="btn btn-secondary btn-sm">
+                Request Information
+              </button>
+            </form>
+
+            <form
+              style={{ display: 'grid', gap: 10, padding: 12, borderRadius: 10, border: '1px solid var(--uf-border)', background: 'var(--uf-surface-subtle)' }}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setErrorMsg('');
+                try {
+                  await recordOutcome({
+                    id: app.id,
+                    outcome: lenderOutcomeVal,
+                    evidenceReference: evidenceRef,
+                    sanctionAmountPaise: sanctionRupees ? Math.round(Number(sanctionRupees) * 100) : null,
+                  }).unwrap();
+                  setEvidenceRef('');
+                  setSanctionRupees('');
+                } catch (err) {
+                  setErrorMsg(getApiErrorMessage(err, 'Unable to record loan decision'));
+                }
+              }}
+            >
+              <FormField label="Admin Direct Loan Decision (Approve / Reject)">
+                <select className="form-select" value={lenderOutcomeVal} onChange={(e) => setLenderOutcomeVal(e.target.value)}>
+                  <option value="APPROVED">Approve Loan</option>
+                  <option value="DECLINED">Reject / Decline Loan</option>
+                  <option value="OTHER">Other Decision</option>
+                </select>
+              </FormField>
+              <input
+                className="form-input"
+                required
+                minLength={4}
+                placeholder="Decision reference / approval remark (e.g. UF-APPR-2026-001)"
+                value={evidenceRef}
+                onChange={(e) => setEvidenceRef(e.target.value)}
+              />
+              {lenderOutcomeVal === 'APPROVED' && (
+                <input
+                  className="form-input uf-tabular"
+                  type="number"
+                  min={1}
+                  placeholder="Approved Amount in INR (optional)"
+                  value={sanctionRupees}
+                  onChange={(e) => setSanctionRupees(e.target.value)}
+                />
+              )}
+              <button
+                type="submit"
+                disabled={recordingOutcome}
+                className="btn btn-sm"
+                style={{
+                  background: lenderOutcomeVal === 'APPROVED' ? '#065f46' : lenderOutcomeVal === 'DECLINED' ? '#991b1b' : '#102d4d',
+                  color: '#ffffff',
+                  border: 'none',
+                }}
+              >
+                {recordingOutcome
+                  ? 'Saving Decision...'
+                  : lenderOutcomeVal === 'APPROVED'
+                    ? 'Approve Loan Application'
+                    : lenderOutcomeVal === 'DECLINED'
+                      ? 'Reject Loan Application'
+                      : 'Record Decision'}
+              </button>
+            </form>
+          </div>
+
+          <div className="uf-card" style={{ display: 'grid', gap: 14, alignContent: 'start' }}>
+            <h3 style={{ margin: 0, color: 'var(--uf-navy)' }}>Case Notes &amp; Payment Compliance</h3>
+            <div className="uf-banner-compliance">
+              <strong>Payment Policy:</strong> No payment due &bull; Verified transactions only.
+            </div>
+            <form onSubmit={handleAddNote} style={{ display: 'grid', gap: 8 }}>
+              <select aria-label="Note visibility" className="form-select" value={noteVis} onChange={(e) => setNoteVis(e.target.value)}>
+                <option value="INTERNAL_ONLY">Internal Only (Never visible to customer)</option>
+                <option value="CUSTOMER_SAFE">Customer-Safe Note</option>
+              </select>
+              <textarea rows={2} className="form-textarea" value={noteBody} onChange={(e) => setNoteBody(e.target.value)} required placeholder="Add case note..." />
+              <button type="submit" disabled={addingNote} className="btn btn-outline btn-sm">
+                <MessageSquarePlus size={14} /> Add Note
+              </button>
+            </form>
+
+            <div style={{ display: 'grid', gap: 8 }}>
+              {notes.length === 0 ? (
+                <EmptyState title="No notes yet" />
+              ) : (
+                notes.map((n) => (
+                  <div
+                    key={n.id}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      fontSize: 13.5,
+                      borderLeft: n.visibility === 'INTERNAL_ONLY' ? '4px solid #b45309' : '4px solid var(--uf-blue)',
+                      background: n.visibility === 'INTERNAL_ONLY' ? '#fffbeb' : '#f1f6fb',
+                    }}
+                  >
+                    <div style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 3, display: 'flex', alignItems: 'center', gap: 5 }}>
+                      {n.visibility === 'INTERNAL_ONLY' && <Lock size={12} />}
+                      {n.visibility} &bull; {n.authorName || 'Officer'}
+                    </div>
+                    <div>{n.body}</div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'customer' && (
+        <div className="uf-card" style={{ display: 'grid', gap: 14 }}>
+          <h3 style={{ margin: 0, color: 'var(--uf-navy)' }}>Customer Profile &amp; Relationship Summary</h3>
+          <div className="grid md-grid-3 gap-3" style={{ fontSize: 13.5 }}>
+            <div>
+              <div style={{ fontSize: 11.5, color: 'var(--uf-muted)' }}>Applicant Name</div>
+              <strong>{customerProfile?.fullName || app.customerName}</strong>
+            </div>
+            <div>
+              <div style={{ fontSize: 11.5, color: 'var(--uf-muted)' }}>Mobile</div>
+              <strong className="uf-tabular">{customerProfile?.mobileMasked || app.customerMobileMasked}</strong>
+            </div>
+            <div>
+              <div style={{ fontSize: 11.5, color: 'var(--uf-muted)' }}>Email (Masked)</div>
+              <strong>{customerProfile?.emailMasked || app.customerEmailMasked || '—'}</strong>
+            </div>
+          </div>
+          {customerApps.length > 0 && (
+            <div style={{ borderTop: '1px solid var(--uf-border)', paddingTop: 12 }}>
+              <strong style={{ fontSize: 13.5, color: 'var(--uf-navy)' }}>
+                Other Applications by Customer ({customerApps.length})
+              </strong>
+              <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
+                {customerApps.map((ca) => (
+                  <div key={ca.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, padding: '6px 0', borderBottom: '1px solid var(--uf-border)' }}>
+                    <Link to={`/admin/applications/${ca.id}`}>
+                      <strong className="uf-tabular">{ca.referenceCode}</strong> • {ca.productTitle}
+                    </Link>
+                    <StatusBadge status={ca.status} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'application' && (
+        <div className="uf-card" style={{ display: 'grid', gap: 14 }}>
+          <h3 style={{ margin: 0, color: 'var(--uf-navy)' }}>Submitted Application Data</h3>
+          {steps.length === 0 ? (
+            <EmptyState title="No saved steps yet" />
+          ) : (
+            <div style={{ display: 'grid', gap: 12 }}>
+              {steps.map((s) => {
+                const entries = Object.entries(s.payload || {});
+                return (
+                  <div
+                    key={s.id}
+                    style={{
+                      padding: 14,
+                      borderRadius: 10,
+                      border: '1px solid var(--uf-border)',
+                      background: 'var(--uf-bg)',
+                      display: 'grid',
+                      gap: 10,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <strong style={{ fontSize: 14, color: 'var(--uf-navy)' }}>
+                        {s.stepKey.replace(/_/g, ' ').toUpperCase()}
+                      </strong>
+                      <StatusBadge status={s.isComplete ? 'VERIFIED' : 'PENDING'} label={s.isComplete ? 'Completed' : 'In Progress'} />
+                    </div>
+                    <div className="grid md-grid-3 gap-3" style={{ fontSize: 13 }}>
+                      {entries.map(([k, v]) => (
+                        <div key={k}>
+                          <div style={{ fontSize: 11.5, color: 'var(--uf-muted)' }}>{k}</div>
+                          <strong style={{ wordBreak: 'break-word' }}>{String(v ?? '—')}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'documents' && (
+        <div className="uf-card" style={{ display: 'grid', gap: 12 }}>
+          <h3 style={{ margin: 0, color: 'var(--uf-navy)' }}>Document Verification Checklist</h3>
+          {documents.length === 0 ? (
+            <EmptyState title="No document items recorded" description="Product document requirements generate on submission or lender verification." />
+          ) : (
+            <DocumentChecklist items={documents} />
+          )}
+        </div>
+      )}
+
+      {tab === 'staff' && (
+        <div className="uf-card" style={{ display: 'grid', gap: 14 }}>
+          <h3 style={{ margin: 0, color: 'var(--uf-navy)' }}>Assigned Case Owner &amp; Lead Attribution</h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+            <div>
+              <div style={{ fontSize: 12, color: 'var(--uf-muted)' }}>Assigned Staff Officer</div>
+              <strong style={{ fontSize: 16, color: 'var(--uf-navy)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <UserCheck size={16} /> {app.assignedStaffName || 'Unassigned'}
+              </strong>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {app.leadId && (
+                <Link to={`/admin/leads/${app.leadId}`} className="btn btn-outline btn-sm">
+                  View Source Lead
+                </Link>
+              )}
+              <Link to="/admin/allocations" className="btn btn-outline btn-sm">
+                Manage Allocations
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'communications' && (
+        <div className="uf-card" style={{ display: 'grid', gap: 14 }}>
+          <h3 style={{ margin: 0, color: 'var(--uf-navy)' }}>Customer Clarification Requests &amp; Safe Notes</h3>
+          {infoRequests.length === 0 && customerSafeNotes.length === 0 ? (
+            <EmptyState title="No customer communications recorded yet" />
+          ) : (
+            <div style={{ display: 'grid', gap: 10 }}>
+              {infoRequests.map((r) => (
+                <div key={r.id} style={{ padding: 12, borderRadius: 8, border: '1px solid var(--uf-border)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <strong style={{ fontSize: 13 }}>{r.requestType}</strong>
+                    <StatusBadge status={r.status} />
+                  </div>
+                  <p style={{ margin: 0, fontSize: 13.5 }}>{r.messageToCustomer}</p>
+                  {r.customerResponse && (
+                    <div style={{ marginTop: 8, padding: '8px 10px', background: '#f0fdf4', borderRadius: 6, fontSize: 13 }}>
+                      <strong>Customer Response:</strong> {r.customerResponse}
+                    </div>
+                  )}
+                </div>
+              ))}
+              {customerSafeNotes.map((n) => (
+                <div key={n.id} style={{ padding: 10, borderRadius: 8, background: '#f1f6fb', fontSize: 13 }}>
+                  <strong>Customer-Safe Note:</strong> {n.body}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'transactions' && (
+        <div className="uf-card" style={{ display: 'grid', gap: 12 }}>
+          <h3 style={{ margin: 0, color: 'var(--uf-navy)' }}>Verified Payment Transactions</h3>
+          <div className="uf-banner-compliance">
+            Utkarsh Finance charges zero intermediary application fee. Authorized partner fees, if enabled, appear strictly as verified transactions.
+          </div>
+          {linkedPayments.length === 0 ? (
+            <EmptyState title="No payment due or recorded" description="No gateway transaction records are linked to this application." />
+          ) : (
+            <DataTable
+              columns={[
+                { key: 'ref', header: 'Pay Ref', render: (p) => <strong className="uf-tabular">{p.referenceCode}</strong> },
+                { key: 'cat', header: 'Category', render: (p) => p.category },
+                { key: 'amt', header: 'Amount', render: (p) => <strong className="uf-tabular">{formatInrFromPaise(p.amountPaise)}</strong> },
+                { key: 'st', header: 'Status', render: (p) => <StatusBadge status={p.status} /> },
+                { key: 'dt', header: 'Recorded (IST)', render: (p) => <span className="uf-tabular">{formatIstDateTime(p.createdAt)}</span> },
+              ]}
+              rows={linkedPayments}
+              rowKey={(p) => p.id}
+            />
+          )}
+        </div>
+      )}
+
+      {tab === 'tickets' && (
+        <div className="uf-card" style={{ display: 'grid', gap: 12 }}>
+          <h3 style={{ margin: 0, color: 'var(--uf-navy)' }}>Related Support Tickets</h3>
+          <DataTable
+            columns={[
+              { key: 'ref', header: 'Ticket Ref', render: (t) => <strong className="uf-tabular">{t.referenceCode}</strong> },
+              { key: 'sub', header: 'Subject', render: (t) => t.subject },
+              { key: 'st', header: 'Status', render: (t) => <StatusBadge status={t.status} /> },
+              {
+                key: 'open',
+                header: 'Workspace',
+                align: 'right',
+                render: (t) => (
+                  <Link to={`/admin/support/${t.id}`} className="btn btn-outline btn-sm">
+                    Open Thread
+                  </Link>
+                ),
+              },
+            ]}
+            rows={linkedTickets}
+            rowKey={(t) => t.id}
+            emptyTitle="No linked support tickets"
+            emptyDescription="Tickets referencing this application code will appear here."
+          />
+        </div>
+      )}
+
+      {tab === 'activity' && (
+        <div className="uf-card" style={{ display: 'grid', gap: 12 }}>
+          <h3 style={{ margin: 0, color: 'var(--uf-navy)' }}>Case Activity &amp; Audit Timeline</h3>
+          {statusHistory.length === 0 ? (
+            <EmptyState title="No status transitions logged yet" />
+          ) : (
+            <ActivityTimeline
+              items={statusHistory.map((h) => ({
+                id: h.id,
+                title: `${h.toStatus.replace(/_/g, ' ')} • by ${h.actorName || 'System'}`,
+                subtitle: h.reason || h.customerSafeNote,
+                timestamp: formatIstDateTime(h.createdAt),
+                badgeStatus: h.toStatus,
+              }))}
+            />
+          )}
+        </div>
+      )}
+
+      <div className="uf-banner-compliance">
+        <ShieldCheck size={16} style={{ display: 'inline', verticalAlign: 'text-bottom', marginRight: 6 }} />
+        Approval recorded only on lender confirmation. | No guaranteed approval. | No mandatory processing fee.
+      </div>
+    </div>
+  );
+}

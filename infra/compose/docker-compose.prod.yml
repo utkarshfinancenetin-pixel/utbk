@@ -1,0 +1,144 @@
+# Isolated stack for BOTH Test (project: utkarsh-test) and Production (project: utkarsh-prod)
+# Run via: docker compose -p utkarsh-test --env-file .env.test -f docker-compose.prod.yml up -d
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-utkarsh}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-utkarsh_finance}
+      TZ: UTC
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-utkarsh} -d ${POSTGRES_DB:-utkarsh_finance}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD is required}"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+
+  minio:
+    image: minio/minio:RELEASE.2025-02-28T09-55-16Z
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID is required}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY is required}
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+      - edge
+
+  minio-init:
+    image: minio/mc:RELEASE.2025-02-21T16-00-46Z
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      DOCUMENT_STORAGE_BUCKET: ${DOCUMENT_STORAGE_BUCKET:-utkarsh-documents}
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 \"$S3_ACCESS_KEY_ID\" \"$S3_SECRET_ACCESS_KEY\" &&
+      mc mb --ignore-existing local/\"$DOCUMENT_STORAGE_BUCKET\" &&
+      mc anonymous set none local/\"$DOCUMENT_STORAGE_BUCKET\"
+      "
+    restart: "no"
+    networks:
+      - internal
+
+  api:
+    image: ${IMAGE_REGISTRY:-ghcr.io/utkarshfinancenetin-pixel}/utbk-api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file:
+      - ${ENV_FILE_PATH:-.env}
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-utkarsh}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-utkarsh_finance}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      TRUST_PROXY: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4000/api/v1/health/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - internal
+      - edge
+
+  worker:
+    image: ${IMAGE_REGISTRY:-ghcr.io/utkarshfinancenetin-pixel}/utbk-worker:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file:
+      - ${ENV_FILE_PATH:-.env}
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-utkarsh}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-utkarsh_finance}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    networks:
+      - internal
+
+  web:
+    image: ${IMAGE_REGISTRY:-ghcr.io/utkarshfinancenetin-pixel}/utbk-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    networks:
+      - edge
+
+  staff:
+    image: ${IMAGE_REGISTRY:-ghcr.io/utkarshfinancenetin-pixel}/utbk-staff:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    networks:
+      - edge
+
+  admin:
+    image: ${IMAGE_REGISTRY:-ghcr.io/utkarshfinancenetin-pixel}/utbk-admin:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    networks:
+      - edge
+
+volumes:
+  pg_data:
+  redis_data:
+  minio_data:
+
+networks:
+  internal:
+    driver: bridge
+  edge:
+    external: true
+    name: utkarsh-edge

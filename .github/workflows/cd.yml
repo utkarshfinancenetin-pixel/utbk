@@ -1,0 +1,119 @@
+name: CD (Build, Push GHCR & Deploy)
+
+on:
+  push:
+    branches:
+      - main     # Test environment
+      - release  # Production environment
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment to deploy
+        required: true
+        type: choice
+        options:
+          - test
+          - prod
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/utbk
+
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      env_name: ${{ steps.resolve.outputs.env_name }}
+      image_tag: ${{ steps.resolve.outputs.image_tag }}
+    steps:
+      - id: resolve
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            ENV_NAME="${{ inputs.environment }}"
+          elif [[ "${{ github.ref_name }}" == "release" ]]; then
+            ENV_NAME="prod"
+          else
+            ENV_NAME="test"
+          fi
+          SHORT_SHA="${GITHUB_SHA::7}"
+          echo "env_name=${ENV_NAME}" >> "$GITHUB_OUTPUT"
+          echo "image_tag=${ENV_NAME}-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+
+  build-and-push:
+    needs: meta
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: api
+            dockerfile: infra/docker/Dockerfile.api
+            app_arg: ""
+          - name: worker
+            dockerfile: infra/docker/Dockerfile.worker
+            app_arg: ""
+          - name: web
+            dockerfile: infra/docker/Dockerfile.web
+            app_arg: web
+          - name: staff
+            dockerfile: infra/docker/Dockerfile.web
+            app_arg: staff
+          - name: admin
+            dockerfile: infra/docker/Dockerfile.web
+            app_arg: admin
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ${{ matrix.name }} image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          build-args: |
+            APP_NAME=${{ matrix.app_arg }}
+          tags: |
+            ${{ env.IMAGE_PREFIX }}-${{ matrix.name }}:${{ needs.meta.outputs.image_tag }}
+            ${{ env.IMAGE_PREFIX }}-${{ matrix.name }}:${{ needs.meta.outputs.env_name }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  deploy:
+    needs: [meta, build-and-push]
+    runs-on: ubuntu-latest
+    environment: ${{ needs.meta.outputs.env_name }}
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          port: ${{ secrets.SERVER_SSH_PORT }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            echo "${{ secrets.GHCR_READ_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+            cd /opt/utkarsh/repo
+            git fetch origin ${{ github.ref_name }}
+            git checkout ${{ github.ref_name }}
+            git reset --hard origin/${{ github.ref_name }}
+            chmod +x infra/scripts/deploy.sh
+            ./infra/scripts/deploy.sh "${{ needs.meta.outputs.env_name }}" "${{ needs.meta.outputs.image_tag }}"

@@ -1,0 +1,62 @@
+import { COOKIE_NAMES, HTTP_HEADERS } from '@utkarsh/contracts';
+
+export const API_CONFIG = {
+  BASE_URL: '/api/v1',
+  SSE_EVENTS_URL: '/api/v1/events/stream',
+  CSRF_COOKIE_NAME: COOKIE_NAMES.CSRF,
+  CSRF_HEADER_NAME: HTTP_HEADERS.CSRF_TOKEN,
+};
+
+export const APP_ROUTES = {
+  AUTH: {
+    LOGIN: '/auth/login',
+    REGISTER: '/auth/register',
+    VERIFY: '/auth/verify',
+    RECOVER: '/auth/recover',
+    ACCEPT_INVITE: '/auth/accept-invite',
+  },
+  CUSTOMER: {
+    DASHBOARD: '/customer/dashboard',
+    APPLICATIONS: '/customer/applications',
+    NEW_APPLICATION: '/customer/applications/new',
+    DOCUMENTS: '/customer/documents',
+    PAYMENTS: '/customer/payments',
+    SUPPORT: '/customer/support',
+    NOTIFICATIONS: '/customer/notifications',
+    PROFILE: '/customer/profile',
+    PRIVACY: '/customer/privacy',
+  },
+  STAFF: {
+    DASHBOARD: '/staff/dashboard',
+    LEADS: '/staff/leads',
+    TASKS: '/staff/tasks',
+    FOLLOW_UPS: '/staff/follow-ups',
+    SUPPORT: '/staff/support',
+    NOTIFICATIONS: '/staff/notifications',
+    PROFILE: '/staff/profile',
+  },
+  ADMIN: {
+    DASHBOARD: '/admin/dashboard',
+    LEADS: '/admin/leads',
+    CUSTOMERS: '/admin/customers',
+    APPLICATIONS: '/admin/applications',
+    DOCUMENTS: '/admin/documents',
+    STAFF: '/admin/staff',
+    ROLES: '/admin/roles',
+    ALLOCATIONS: '/admin/allocations',
+    TASKS: '/admin/tasks',
+    PAYMENTS: '/admin/payments',
+    SUPPORT: '/admin/support',
+    REPORTS: '/admin/reports',
+    NOTIFICATIONS: '/admin/notifications',
+    SETTINGS_PRODUCTS: '/admin/settings/products',
+    SETTINGS_FORMS: '/admin/settings/forms',
+    SETTINGS_LOCATIONS: '/admin/settings/locations',
+    SETTINGS_INTEGRATIONS: '/admin/settings/integrations',
+    SETTINGS_SECURITY: '/admin/settings/security',
+    SETTINGS_COMPLIANCE: '/admin/settings/compliance',
+    SETTINGS_COMMUNICATIONS: '/admin/settings/communications',
+    SETTINGS_CONSENTS: '/admin/settings/consents',
+    SETTINGS_AUDIT: '/admin/settings/audit',
+  },
+};

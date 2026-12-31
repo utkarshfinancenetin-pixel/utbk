@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main, release, "feat/**"]
+  pull_request:
+    branches: [main, release]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: utkarsh
+          POSTGRES_PASSWORD: utkarsh_test_pw
+          POSTGRES_DB: utkarsh_finance_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint & Typecheck
+        run: pnpm lint && pnpm typecheck
+
+      - name: Build all packages & apps
+        run: pnpm build
+
+      - name: Migrate test database
+        env:
+          DATABASE_URL: postgresql://utkarsh:utkarsh_test_pw@localhost:5432/utkarsh_finance_test
+          REDIS_URL: redis://localhost:6379
+        run: pnpm db:migrate
+
+      - name: Run unit & integration tests
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://utkarsh:utkarsh_test_pw@localhost:5432/utkarsh_finance_test
+          REDIS_URL: redis://localhost:6379
+          AUTH_SESSION_SECRET: ci-test-session-secret-minimum-32-characters
+          AUTH_REFRESH_SECRET: ci-test-refresh-secret-minimum-32-characters
+          AUTH_MFA_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          OTP_PEPPER: ci-test-otp-pepper-minimum-16-chars
+        run: pnpm test

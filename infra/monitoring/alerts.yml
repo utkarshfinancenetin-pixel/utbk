@@ -1,0 +1,43 @@
+# Starter Alert Thresholds for Utkarsh Finance Monitoring
+groups:
+  - name: utkarsh-finance-reliability
+    rules:
+      - alert: OutboxPendingLagHigh
+        expr: utkarsh_outbox_pending_oldest_age_seconds > 120
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: Outbox events waiting over 2 minutes for worker lease
+
+      - alert: OutboxDeadLetterQueueNonZero
+        expr: utkarsh_outbox_dlq_count > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: One or more durable outbox events moved to DLQ and require operator inspection
+
+      - alert: PaymentReconciliationMismatch
+        expr: utkarsh_payments_reconciliation_required_count > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Payment amount/currency mismatch flagged for finance reconciliation
+
+      - alert: SupportTicketSlaBreachSpike
+        expr: increase(utkarsh_support_sla_breached_total[15m]) > 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Multiple support tickets breached SLA deadlines
+
+      - alert: AuthOtpRateLimitSpike
+        expr: increase(utkarsh_http_429_total{route=~"/api/v1/auth/.*"}[5m]) > 25
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Abnormal OTP or authentication rate-limit rejections detected

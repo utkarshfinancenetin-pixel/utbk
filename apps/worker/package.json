@@ -1,0 +1,31 @@
+{
+  "name": "@utkarsh/worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/main.js",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/main.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@utkarsh/config": "workspace:*",
+    "@utkarsh/contracts": "workspace:*",
+    "@utkarsh/db": "workspace:*",
+    "@utkarsh/domain": "workspace:*",
+    "@utkarsh/integrations": "workspace:*",
+    "bullmq": "5.41.4",
+    "ioredis": "5.5.0",
+    "pino": "9.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.13.10",
+    "@utkarsh/testing": "workspace:*",
+    "tsx": "4.19.3",
+    "typescript": "5.8.2",
+    "vitest": "3.0.9"
+  }
+}

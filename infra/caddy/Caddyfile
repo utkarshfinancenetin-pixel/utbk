@@ -1,0 +1,101 @@
+# Utkarsh Finance — Shared Caddyfile (Automatic HTTPS via Let's Encrypt)
+# DNS A records for all domains below should point to 103.161.27.103
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	encode zstd gzip
+}
+
+# ==================== TEST (branch: main) ====================
+test.utkarshfinance.net {
+	import security_headers
+	handle /api/* {
+		reverse_proxy utkarsh-test-api-1:4000 {
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy utkarsh-test-web-1:80
+	}
+}
+
+test-staff.utkarshfinance.net {
+	import security_headers
+	handle /api/* {
+		reverse_proxy utkarsh-test-api-1:4000 {
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy utkarsh-test-staff-1:80
+	}
+}
+
+test-admin.utkarshfinance.net {
+	import security_headers
+	handle /api/* {
+		reverse_proxy utkarsh-test-api-1:4000 {
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy utkarsh-test-admin-1:80
+	}
+}
+
+test-s3.utkarshfinance.net {
+	import security_headers
+	reverse_proxy utkarsh-test-minio-1:9000
+}
+
+# ==================== PRODUCTION (branch: release) ====================
+utkarshfinance.net {
+	redir https://www.utkarshfinance.net{uri} permanent
+}
+
+www.utkarshfinance.net {
+	import security_headers
+	handle /api/* {
+		reverse_proxy utkarsh-prod-api-1:4000 {
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy utkarsh-prod-web-1:80
+	}
+}
+
+staff.utkarshfinance.net {
+	import security_headers
+	handle /api/* {
+		reverse_proxy utkarsh-prod-api-1:4000 {
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy utkarsh-prod-staff-1:80
+	}
+}
+
+admin.utkarshfinance.net {
+	import security_headers
+	handle /api/* {
+		reverse_proxy utkarsh-prod-api-1:4000 {
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy utkarsh-prod-admin-1:80
+	}
+}
+
+s3.utkarshfinance.net {
+	import security_headers
+	reverse_proxy utkarsh-prod-minio-1:9000
+}

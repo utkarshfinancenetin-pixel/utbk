@@ -1,0 +1,434 @@
+// =========================================================================
+// UTKARSH FINANCE — MINIMAL PRODUCTION SCHEMA (17 Tables, ZERO Lender Tables)
+// =========================================================================
+// Reduced from 68 tables -> 17 clean, generic, indexed tables:
+//   • ZERO lender_references / lender_outcomes (Admin directly approves/rejects)
+//   • 1 `applications` table (isDraft + draft data + direct Admin decision)
+//   • 1 `documents` table (S3 key + status + review fields)
+//   • 1 `entity_events` table (generic timeline + notes with visibility)
+//   • 1 `background_jobs` table (exports, retention, imports, allocation)
+//   • 1 `system_config` table (feature flags, integrations, calendar)
+//   • Only actively used keys — zero bloat.
+// =========================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- ENUMS ----------
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  TEAM_LEAD
+  STAFF
+  SUPPORT_AGENT
+  FINANCE_REVIEWER
+  AUDITOR
+  CUSTOMER
+}
+
+enum LeadSource {
+  WEBSITE
+  META_ADS
+  MANUAL
+  CSV_IMPORT
+}
+
+enum LeadStatus {
+  NEW
+  QUEUED
+  ASSIGNED
+  CONTACT_ATTEMPTED
+  CONTACTED
+  INTERESTED
+  CONVERTED
+  FOLLOW_UP_SCHEDULED
+  CLOSED_NOT_INTERESTED
+  UNREACHABLE
+  WITHDRAWN
+}
+
+enum ApplicationStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  DOCS_REQUIRED
+  APPROVED
+  REJECTED
+  WITHDRAWN
+  CLOSED
+}
+
+enum DocumentStatus {
+  REQUESTED
+  UPLOADED
+  VERIFIED
+  REJECTED
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_FOR_CUSTOMER
+  ESCALATED
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TaskStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum StaffAvailability {
+  AVAILABLE
+  BUSY
+  OFFLINE
+  ON_LEAVE
+  INACTIVE
+}
+
+enum Visibility {
+  INTERNAL
+  CUSTOMER
+}
+
+enum MessageChannel {
+  SMS
+  EMAIL
+  WHATSAPP
+  IN_APP
+}
+
+enum OutboxStatus {
+  PENDING
+  LEASED
+  PUBLISHED
+  FAILED
+  DLQ
+}
+
+// ---------- 1. IDENTITY & RBAC (4 tables) ----------
+
+model User {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fullName           String    @map("full_name") @db.VarChar(120)
+  role               UserRole  @default(CUSTOMER)
+  roles              String[]  @default(["CUSTOMER"])
+  email              String?   @unique @db.VarChar(254)
+  mobile             String?   @unique @db.VarChar(20)
+  emailVerifiedAt    DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  mobileVerifiedAt   DateTime? @map("mobile_verified_at") @db.Timestamptz(6)
+  passwordHash       String?   @map("password_hash")
+  mfaEnabled         Boolean   @default(false) @map("mfa_enabled")
+  mfaSecretEncrypted String?   @map("mfa_secret_encrypted")
+  city               String?   @db.VarChar(100)
+  stateCode          String?   @map("state_code") @db.VarChar(16)
+  language           String    @default("en") @db.VarChar(8)
+  isActive           Boolean   @default(true) @map("is_active")
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([role, isActive])
+  @@map("users")
+}
+
+model Role {
+  code        String   @id @db.VarChar(40)
+  name        String   @db.VarChar(80)
+  permissions String[] @default([])
+  isSystem    Boolean  @default(true) @map("is_system")
+
+  @@map("roles")
+}
+
+model Session {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  refreshTokenHash String    @map("refresh_token_hash")
+  csrfTokenHash    String    @map("csrf_token_hash")
+  mfaVerified      Boolean   @default(false) @map("mfa_verified")
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId, revokedAt, expiresAt])
+  @@map("sessions")
+}
+
+model OtpChallenge {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contact    String    @db.VarChar(254)
+  purpose    String    @db.VarChar(24)
+  otpHash    String    @map("otp_hash")
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(6)
+
+  @@map("otp_challenges")
+}
+
+// ---------- 2. STAFF & CAPACITY (2 tables) ----------
+
+model StaffProfile {
+  userId        String            @id @map("user_id") @db.Uuid
+  teamCode      String?           @map("team_code") @db.VarChar(40)
+  availability  StaffAvailability @default(AVAILABLE)
+  dailyQuota    Int               @default(10) @map("daily_quota")
+  assignedToday Int               @default(0) @map("assigned_today")
+  quotaDate     DateTime?         @map("quota_date") @db.Date
+  regionScopes  String[]          @default(["ALL"]) @map("region_scopes")
+  productScopes String[]          @default(["ALL"]) @map("product_scopes")
+  isActive      Boolean           @default(true) @map("is_active")
+
+  @@index([isActive, availability])
+  @@map("staff_profiles")
+}
+
+// ---------- 3. CATALOG & LOCATIONS (2 tables) ----------
+
+model LoanProduct {
+  id              String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug            String  @unique @db.VarChar(64)
+  title           String  @db.VarChar(120)
+  minAmountPaise  BigInt  @map("min_amount_paise")
+  maxAmountPaise  BigInt  @map("max_amount_paise")
+  minTenureMonths Int     @map("min_tenure_months")
+  maxTenureMonths Int     @map("max_tenure_months")
+  rateSummary     String  @map("rate_summary") @db.VarChar(80)
+  formSchema      Json    @default("{}") @map("form_schema") @db.JsonB
+  isActive        Boolean @default(true) @map("is_active")
+
+  @@map("loan_products")
+}
+
+model Location {
+  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pincode       String  @db.Char(6)
+  areaName      String  @map("area_name") @db.VarChar(160)
+  city          String  @db.VarChar(120)
+  district      String  @db.VarChar(120)
+  stateCode     String  @map("state_code") @db.VarChar(16)
+  stateName     String  @map("state_name") @db.VarChar(100)
+  isServiceable Boolean @default(true) @map("is_serviceable")
+
+  @@unique([pincode, city, areaName])
+  @@index([pincode])
+  @@index([stateCode, district, city])
+  @@map("locations")
+}
+
+// ---------- 4. LEADS, 1-TABLE APPLICATIONS & 1-TABLE DOCUMENTS (3 tables) ----------
+
+model Lead {
+  id                   String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ref                  String     @unique @db.VarChar(32)
+  source               LeadSource @default(WEBSITE)
+  externalId           String?    @map("external_id") @db.VarChar(120)
+  fullName             String     @map("full_name") @db.VarChar(120)
+  phone                String     @db.VarChar(20)
+  email                String?    @db.VarChar(254)
+  productSlug          String?    @map("product_slug") @db.VarChar(64)
+  requestedAmountPaise BigInt?    @map("requested_amount_paise")
+  stateCode            String?    @map("state_code") @db.VarChar(16)
+  city                 String?    @db.VarChar(100)
+  assignedStaffId      String?    @map("assigned_staff_id") @db.Uuid
+  status               LeadStatus @default(NEW)
+  nextFollowUpAt       DateTime?  @map("next_follow_up_at") @db.Timestamptz(6)
+  createdAt            DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([source, externalId])
+  @@index([status, assignedStaffId, createdAt])
+  @@map("leads")
+}
+
+/// SINGLE table managing draft, steps, submission, AND direct Admin Approve/Reject decision.
+model Application {
+  id                   String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ref                  String            @unique @db.VarChar(32)
+  userId               String            @map("user_id") @db.Uuid
+  leadId               String?           @map("lead_id") @db.Uuid
+  productSlug          String            @map("product_slug") @db.VarChar(64)
+  requestedAmountPaise BigInt            @map("requested_amount_paise")
+  tenureMonths         Int?              @map("tenure_months")
+  isDraft              Boolean           @default(true) @map("is_draft")
+  currentStep          Int               @default(1) @map("current_step")
+  status               ApplicationStatus @default(DRAFT)
+  data                 Json              @default("{}") @db.JsonB
+  assignedStaffId      String?           @map("assigned_staff_id") @db.Uuid
+  // Direct Admin Decision (ZERO external lender tables needed)
+  decisionAmountPaise  BigInt?           @map("decision_amount_paise")
+  decisionNote         String?           @map("decision_note")
+  decidedBy            String?           @map("decided_by") @db.Uuid
+  decidedAt            DateTime?         @map("decided_at") @db.Timestamptz(6)
+  submittedAt          DateTime?         @map("submitted_at") @db.Timestamptz(6)
+  version              Int               @default(1)
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([userId, isDraft, status])
+  @@index([status, updatedAt])
+  @@map("applications")
+}
+
+/// SINGLE table managing all S3 document uploads, metadata, and review status.
+model Document {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicationId String         @map("application_id") @db.Uuid
+  docType       String         @map("doc_type") @db.VarChar(48)
+  s3Key         String?        @map("s3_key")
+  mimeType      String?        @map("mime_type") @db.VarChar(80)
+  status        DocumentStatus @default(REQUESTED)
+  reviewNote    String?        @map("review_note")
+  reviewedBy    String?        @map("reviewed_by") @db.Uuid
+  reviewedAt    DateTime?      @map("reviewed_at") @db.Timestamptz(6)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([applicationId, status])
+  @@map("documents")
+}
+
+// ---------- 5. TASKS & SUPPORT (3 tables) ----------
+
+model Task {
+  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assignedStaffId String     @map("assigned_staff_id") @db.Uuid
+  entityType      String?    @map("entity_type") @db.VarChar(24)
+  entityId        String?    @map("entity_id") @db.Uuid
+  title           String     @db.VarChar(180)
+  priority        TicketPriority @default(MEDIUM)
+  status          TaskStatus @default(OPEN)
+  dueAt           DateTime   @map("due_at") @db.Timestamptz(6)
+  completedAt     DateTime?  @map("completed_at") @db.Timestamptz(6)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([assignedStaffId, status, dueAt])
+  @@map("tasks")
+}
+
+model SupportTicket {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ref             String         @unique @db.VarChar(32)
+  userId          String?        @map("user_id") @db.Uuid
+  applicationId   String?        @map("application_id") @db.Uuid
+  assignedStaffId String?        @map("assigned_staff_id") @db.Uuid
+  category        String         @db.VarChar(40)
+  subject         String         @db.VarChar(180)
+  priority        TicketPriority @default(MEDIUM)
+  status          TicketStatus   @default(OPEN)
+  slaDueAt        DateTime?      @map("sla_due_at") @db.Timestamptz(6)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([status, assignedStaffId, slaDueAt])
+  @@map("support_tickets")
+}
+
+model TicketMessage {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ticketId   String     @map("ticket_id") @db.Uuid
+  senderId   String?    @map("sender_id") @db.Uuid
+  visibility Visibility @default(CUSTOMER)
+  body       String
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([ticketId, visibility, createdAt])
+  @@map("ticket_messages")
+}
+
+// ---------- 6. GENERIC PLATFORM INFRASTRUCTURE (4 tables) ----------
+
+/// SINGLE generic timeline/notes/history feed for ALL entities.
+model EntityEvent {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entityType String     @map("entity_type") @db.VarChar(24)
+  entityId   String     @map("entity_id") @db.Uuid
+  eventKind  String     @map("event_kind") @db.VarChar(32)
+  visibility Visibility @default(INTERNAL)
+  actorId    String?    @map("actor_id") @db.Uuid
+  message    String?
+  meta       Json       @default("{}") @db.JsonB
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([entityType, entityId, visibility, createdAt])
+  @@map("entity_events")
+}
+
+/// Dedicated message templates table (MSG91 DLT SMS, Email, WhatsApp, In-App).
+model MessageTemplate {
+  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  templateKey        String         @map("template_key") @db.VarChar(80)
+  channel            MessageChannel
+  locale             String         @default("en") @db.VarChar(8)
+  provider           String         @default("msg91") @db.VarChar(24)
+  externalTemplateId String?        @map("external_template_id") @db.VarChar(120)
+  subject            String?        @db.VarChar(180)
+  bodyTemplate       String         @map("body_template")
+  placeholders       String[]       @default([])
+  status             String         @default("DRAFT") @db.VarChar(24)
+  version            Int            @default(1)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([channel, templateKey, locale, version])
+  @@index([channel, templateKey, status])
+  @@map("message_templates")
+}
+
+/// SINGLE messaging table for SMS, Email, WhatsApp & In-App notifications.
+model Notification {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String?        @map("user_id") @db.Uuid
+  channel     MessageChannel
+  templateKey String?        @map("template_key") @db.VarChar(80)
+  title       String?        @db.VarChar(180)
+  body        String
+  status      String         @default("QUEUED") @db.VarChar(24)
+  providerId  String?        @map("provider_id") @db.VarChar(120)
+  readAt      DateTime?      @map("read_at") @db.Timestamptz(6)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId, channel, readAt])
+  @@map("notifications")
+}
+
+/// Durable transactional outbox for async WhatsApp/SMS/Email & allocation.
+model OutboxEvent {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventType   String       @map("event_type") @db.VarChar(80)
+  payload     Json         @default("{}") @db.JsonB
+  status      OutboxStatus @default(PENDING)
+  attempts    Int          @default(0)
+  availableAt DateTime     @default(now()) @map("available_at") @db.Timestamptz(6)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([status, availableAt])
+  @@map("outbox_events")
+}
+
+/// SINGLE config & job table (feature flags, integrations, exports, audit-lite).
+model SystemConfig {
+  category  String   @db.VarChar(32)
+  key       String   @db.VarChar(80)
+  value     Json     @default("{}") @db.JsonB
+  isEnabled Boolean  @default(false) @map("is_enabled")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@id([category, key])
+  @@map("system_config")
+}

@@ -7,9 +7,15 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies & Build Artifacts
 node_modules
 dist
 dist-ssr
+.turbo
+coverage
+playwright-report
+test-results
+*.tsbuildinfo
 *.local
 
 # Editor directories and files
@@ -23,5 +29,7 @@ dist-ssr
 *.sln
 *.sw?
 
-
+# Environment & Secrets
 .env
+.env.*
+!.env.example

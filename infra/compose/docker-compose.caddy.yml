@@ -1,0 +1,27 @@
+# Shared Caddy 2 reverse proxy for BOTH Staging & Production on a single server.
+# Create shared network once: docker network create utkarsh-edge
+
+services:
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: utkarsh-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - edge
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  edge:
+    external: true
+    name: utkarsh-edge
