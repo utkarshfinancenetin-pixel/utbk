@@ -1,0 +1,41 @@
+{
+  "name": "@utkarsh/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/server.js",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/server.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@utkarsh/config": "workspace:*",
+    "@utkarsh/contracts": "workspace:*",
+    "@utkarsh/db": "workspace:*",
+    "@utkarsh/domain": "workspace:*",
+    "@utkarsh/integrations": "workspace:*",
+    "cookie-parser": "1.4.7",
+    "cors": "2.8.5",
+    "express": "4.21.2",
+    "helmet": "8.0.0",
+    "ioredis": "5.5.0",
+    "pino": "9.6.0",
+    "pino-http": "10.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "1.4.8",
+    "@types/cors": "2.8.17",
+    "@types/express": "5.0.0",
+    "@types/node": "22.13.10",
+    "@utkarsh/testing": "workspace:*",
+    "supertest": "7.0.0",
+    "@types/supertest": "6.0.2",
+    "tsx": "4.19.3",
+    "typescript": "5.8.2",
+    "vitest": "3.0.9"
+  }
+}

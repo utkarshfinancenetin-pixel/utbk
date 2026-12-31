@@ -1,0 +1,242 @@
+openapi: 3.1.0
+info:
+  title: Utkarsh Finance Platform API
+  version: 1.0.0
+  description: >
+    Production-oriented REST API (/api/v1) for Utkarsh Finance CRM, customer loan applications,
+    staff allocation, support/grievance workflows, DPDP consents, restricted lender outcomes,
+    conditional payments/receipts, analytics, and auditing. Live runtime JSON spec is also served at GET /api/v1/openapi.json.
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local API server
+paths:
+  /health/live:
+    get:
+      summary: Process liveness probe
+      responses:
+        '200':
+          description: Alive
+  /health/ready:
+    get:
+      summary: PostgreSQL & Redis readiness probe
+      responses:
+        '200':
+          description: Ready
+        '503':
+          description: Degraded
+  /catalog/products:
+    get:
+      summary: List active loan products & feature flag states
+      responses:
+        '200':
+          description: Product catalog
+  /catalog/products/{id}/form:
+    get:
+      summary: Fetch published product form version schema & document checklist
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Form schema
+  /locations/states:
+    get:
+      summary: List serviceable Indian states
+      responses:
+        '200':
+          description: States list
+  /public/enquiries:
+    post:
+      summary: Submit public enquiry or contact request into PostgreSQL CRM
+      responses:
+        '201':
+          description: Enquiry logged (never treated as loan approval)
+  /public/grievances:
+    post:
+      summary: Submit public grievance ticket (UTK-TKT-YYYY-NNNNNN)
+      responses:
+        '201':
+          description: Grievance ticket created
+  /auth/otp/request:
+    post:
+      summary: Request cryptographically random OTP challenge
+      responses:
+        '200':
+          description: OTP challenge queued
+  /auth/otp/verify:
+    post:
+      summary: Verify OTP and issue session cookies + tokens
+      responses:
+        '200':
+          description: Authenticated
+  /auth/register:
+    post:
+      summary: Register customer account
+      responses:
+        '201':
+          description: Customer registered
+  /auth/login:
+    post:
+      summary: Sign in with password and optional TOTP MFA code
+      responses:
+        '200':
+          description: Session created
+  /auth/refresh:
+    post:
+      summary: Rotate refresh token with reuse family revocation
+      responses:
+        '200':
+          description: Rotated
+  /customer/applications:
+    get:
+      summary: List authenticated customer applications
+      responses:
+        '200':
+          description: Applications list
+    post:
+      summary: Create persistent draft application without any fee
+      responses:
+        '201':
+          description: Draft created
+  /customer/applications/{id}/steps/{stepKey}:
+    patch:
+      summary: Save application draft step with optimistic version check
+      responses:
+        '200':
+          description: Step saved
+        '409':
+          description: Version conflict
+  /customer/applications/{id}/submit:
+    post:
+      summary: Submit completed application without intermediary fee
+      responses:
+        '200':
+          description: Submitted
+  /customer/support/tickets:
+    get:
+      summary: List own support tickets
+      responses:
+        '200':
+          description: Tickets
+    post:
+      summary: Open support ticket
+      responses:
+        '201':
+          description: Ticket created
+  /customer/support/tickets/{id}:
+    get:
+      summary: Ticket conversation detail (INTERNAL_NOTE strictly omitted)
+      responses:
+        '200':
+          description: Customer-safe ticket detail
+  /customer/consents:
+    get:
+      summary: View consent versions & communication preferences
+      responses:
+        '200':
+          description: Consents
+  /customer/consents/{purpose}/revoke:
+    post:
+      summary: Revoke consent and suppress marketing outreach
+      responses:
+        '200':
+          description: Consent revoked
+  /customer/privacy-requests:
+    post:
+      summary: Submit DPDP access/correction/erasure request
+      responses:
+        '201':
+          description: Privacy request logged
+  /customer/payments:
+    get:
+      summary: View authorized payment history & verified receipts (defaults to no payment due)
+      responses:
+        '200':
+          description: Payment records
+  /staff/dashboard:
+    get:
+      summary: Staff KPI counters & assigned queues
+      responses:
+        '200':
+          description: Staff dashboard
+  /staff/leads/{id}/contact-attempts:
+    post:
+      summary: Log call disposition, follow-up & optional task on assigned lead
+      responses:
+        '201':
+          description: Disposition logged
+  /staff/support/tickets/{id}/messages:
+    post:
+      summary: Post customer-visible reply and update SLA state
+      responses:
+        '201':
+          description: Reply posted
+  /staff/support/tickets/{id}/internal-notes:
+    post:
+      summary: Post internal-only staff note (never exposed externally)
+      responses:
+        '201':
+          description: Note recorded
+  /admin/dashboard:
+    get:
+      summary: Executive PostgreSQL KPI aggregations & breakdown
+      responses:
+        '200':
+          description: Dashboard analytics
+  /admin/allocation/run:
+    post:
+      summary: Trigger transactional SKIP LOCKED lead allocation batch
+      responses:
+        '200':
+          description: Allocation batch completed
+  /admin/applications/{id}/lender-outcomes:
+    post:
+      summary: Record verified lender outcome with mandatory evidence reference
+      responses:
+        '201':
+          description: Lender outcome recorded
+  /admin/payments/{id}/reconcile:
+    post:
+      summary: Audit payment reconciliation (blocks manual FAILED -> SUCCESS_VERIFIED override)
+      responses:
+        '200':
+          description: Reconciled
+  /admin/reports/exports:
+    post:
+      summary: Generate formula-injection-safe CSV/JSON report export
+      responses:
+        '201':
+          description: Export ready
+  /webhooks/meta:
+    get:
+      summary: Meta webhook hub verification challenge
+      responses:
+        '200':
+          description: Verified
+    post:
+      summary: HMAC-SHA256 verified Meta Lead Ads ingestion webhook
+      responses:
+        '200':
+          description: Processed
+  /webhooks/payments/{provider}:
+    post:
+      summary: Feature-gated HMAC-SHA256 verified payment gateway webhook
+      responses:
+        '200':
+          description: Processed
+        '403':
+          description: Payment gateway disabled or invalid HMAC signature
+components:
+  schemas:
+    StandardErrorEnvelope:
+      type: object
+      example:
+        success: false
+        error:
+          code: FORBIDDEN
+          message: Missing required permission or MFA verification
+        meta:
+          requestId: req_0196f8e2a1b47000
+          timestamp: '2026-12-27T20:00:00.000Z'

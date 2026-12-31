@@ -1,0 +1,55 @@
+# syntax=docker/dockerfile:1.7
+# Multi-stage cached & pruned production image for @utkarsh/api
+
+ARG NODE_VERSION=22-alpine
+ARG PNPM_VERSION=9.15.9
+
+FROM node:${NODE_VERSION} AS deps
+ARG PNPM_VERSION
+ENV PNPM_HOME="/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
+RUN apk add --no-cache openssl libc6-compat \
+  && corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
+WORKDIR /app
+
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml tsconfig.base.json ./
+COPY packages/config/package.json packages/config/
+COPY packages/contracts/package.json packages/contracts/
+COPY packages/domain/package.json packages/domain/
+COPY packages/db/package.json packages/db/
+COPY packages/integrations/package.json packages/integrations/
+COPY packages/testing/package.json packages/testing/
+COPY apps/api/package.json apps/api/
+
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm install --frozen-lockfile --ignore-scripts
+
+FROM deps AS builder
+COPY packages/config ./packages/config
+COPY packages/contracts ./packages/contracts
+COPY packages/domain ./packages/domain
+COPY packages/db ./packages/db
+COPY packages/integrations ./packages/integrations
+COPY packages/testing ./packages/testing
+COPY apps/api ./apps/api
+
+RUN pnpm --filter @utkarsh/api... build
+
+# Strip dev dependencies and produce minimal runtime bundle
+RUN pnpm --filter @utkarsh/api --prod deploy /prod/api \
+  && cp -r /app/packages/db/migrations /prod/api/migrations
+
+FROM node:${NODE_VERSION} AS runner
+ENV NODE_ENV=production
+RUN apk add --no-cache openssl dumb-init
+WORKDIR /app
+
+COPY --from=builder --chown=node:node /prod/api ./
+USER node
+EXPOSE 4000
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:4000/api/v1/health/live || exit 1
+
+ENTRYPOINT ["dumb-init", "--"]
+CMD ["node", "dist/server.js"]

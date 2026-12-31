@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /auth/
+Disallow: /customer/
+Disallow: /staff/
+Disallow: /admin/
+Disallow: /api/
+
+Sitemap: https://www.utkarshfinance.net/sitemap.xml
