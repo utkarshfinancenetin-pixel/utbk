@@ -41,6 +41,7 @@ RUN pnpm --filter @utkarsh/api --prod deploy /prod/api \
   && PRISMA_GEN="$(find /app/node_modules/.pnpm -path '*/@prisma+client@*/node_modules/.prisma' -type d | head -n 1)" \
   && PRISMA_DST="$(find /prod/api/node_modules/.pnpm -path '*/@prisma+client@*/node_modules' -type d | head -n 1)" \
   && test -n "$PRISMA_GEN" && test -n "$PRISMA_DST" \
+  && rm -rf "$PRISMA_DST/.prisma" \
   && cp -r "$PRISMA_GEN" "$PRISMA_DST/.prisma"
 
 FROM node:${NODE_VERSION} AS runner
