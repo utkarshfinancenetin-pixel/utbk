@@ -63,7 +63,7 @@ const DEFAULT_TEMPLATES: SeedTemplateInput[] = [
     bodyTemplate: 'Dear {name}, we have received your loan application. Reference number: {referenceCode}. Our team will review it and contact you if anything more is needed. Approval is subject to eligibility checks.',
     placeholders: ['name', 'referenceCode'],
     externalTemplateId: 'utkarsh_application_submitted',
-    status: 'DRAFT',
+    status: 'APPROVED',
   },
 
   {
@@ -89,7 +89,7 @@ const DEFAULT_TEMPLATES: SeedTemplateInput[] = [
     bodyTemplate: 'Dear {name}, there is a new decision update on your loan application {referenceCode}. Please log in to your portal to view the details.',
     placeholders: ['name', 'referenceCode'],
     externalTemplateId: 'utkarsh_application_lender_outcome',
-    status: 'DRAFT',
+    status: 'APPROVED',
   },
 
   // ---------- RECEIPTS ----------
@@ -108,7 +108,7 @@ const DEFAULT_TEMPLATES: SeedTemplateInput[] = [
     bodyTemplate: 'Dear {name}, a receipt has been generated for your payment. Receipt reference: {referenceCode}. You can view it in your Utkarsh Finance portal.',
     placeholders: ['name', 'referenceCode'],
     externalTemplateId: 'utkarsh_receipt_generated',
-    status: 'DRAFT',
+    status: 'APPROVED',
   },
 
   // ---------- SUPPORT TICKETS ----------
@@ -127,7 +127,7 @@ const DEFAULT_TEMPLATES: SeedTemplateInput[] = [
     bodyTemplate: 'Dear {name}, your support ticket {referenceCode} has been created. Our team will review it and respond through the portal.',
     placeholders: ['name', 'referenceCode'],
     externalTemplateId: 'utkarsh_ticket_created',
-    status: 'DRAFT',
+    status: 'APPROVED',
   },
   {
     templateKey: 'TICKET_REPLIED',
@@ -144,7 +144,7 @@ const DEFAULT_TEMPLATES: SeedTemplateInput[] = [
     bodyTemplate: 'Dear {name}, our team has replied to your support ticket {referenceCode}. Please log in to your portal to read the reply.',
     placeholders: ['name', 'referenceCode'],
     externalTemplateId: 'utkarsh_ticket_replied',
-    status: 'DRAFT',
+    status: 'APPROVED',
   },
 
   // ---------- STAFF / LEADS ----------
@@ -163,7 +163,7 @@ const DEFAULT_TEMPLATES: SeedTemplateInput[] = [
     bodyTemplate: 'Dear {name}, you have been invited to join the Utkarsh Finance staff portal. Please use your invite link to set your password.',
     placeholders: ['name'],
     externalTemplateId: 'utkarsh_staff_invite',
-    status: 'DRAFT',
+    status: 'APPROVED',
   },
   {
     templateKey: 'LEAD_ASSIGNED',
@@ -180,7 +180,7 @@ const DEFAULT_TEMPLATES: SeedTemplateInput[] = [
     bodyTemplate: 'Hello, a new lead with reference {referenceCode} has been assigned to you. Please review it in the staff portal and follow up.',
     placeholders: ['referenceCode'],
     externalTemplateId: 'utkarsh_lead_assigned',
-    status: 'DRAFT',
+    status: 'APPROVED',
   },
 ];
 
@@ -197,7 +197,13 @@ async function seedMessageTemplates() {
             version: 1,
           },
         },
-        update: {},
+        update: {
+          externalTemplateId: tpl.externalTemplateId ?? null,
+          status: tpl.status,
+          subject: tpl.subject ?? null,
+          bodyTemplate: tpl.bodyTemplate,
+          placeholders: tpl.placeholders,
+        },
         create: {
           templateKey: tpl.templateKey,
           channel: tpl.channel,
