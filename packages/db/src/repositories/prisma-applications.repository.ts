@@ -491,12 +491,19 @@ export function PrismaApplicationsRepository(prisma: PrismaClient): ApplicationR
       const db = getPrismaExecutor(prisma, tx);
       const d = await db.document.findUnique({ where: { id: docId } });
       if (!d) return null;
+      const app = await db.application.findUnique({
+        where: { id: d.applicationId },
+        select: { userId: true },
+      });
       return {
         id: d.id,
         applicationId: d.applicationId,
+        customerId: app?.userId ?? '',
+        version: 1,
         requirementCode: d.docType,
         documentCategory: d.docType,
         objectKey: d.s3Key,
+        mimeType: d.mimeType,
         status: d.status as unknown as DocumentStatus,
         lenderManaged: false,
       };
@@ -504,6 +511,21 @@ export function PrismaApplicationsRepository(prisma: PrismaClient): ApplicationR
 
     async createOrUpdateDocumentUploadIntent(input: any, tx: any) {
       const db = getPrismaExecutor(prisma, tx);
+      const existing = await db.document.findFirst({
+        where: { applicationId: input.applicationId, docType: input.requirementCode },
+      });
+      if (existing) {
+        const updated = await db.document.update({
+          where: { id: existing.id },
+          data: {
+            s3Key: input.objectKey,
+            mimeType: input.mimeType,
+            status: 'REQUESTED',
+            reviewNote: null,
+          },
+        });
+        return { id: updated.id };
+      }
       const created = await db.document.create({
         data: {
           applicationId: input.applicationId,
@@ -563,12 +585,20 @@ export function PrismaApplicationsRepository(prisma: PrismaClient): ApplicationR
           skip: filter.offset,
         }),
       ]);
+      const appIds = Array.from(new Set(rows.map((r) => r.applicationId)));
+      const apps = appIds.length
+        ? await prisma.application.findMany({
+            where: { id: { in: appIds } },
+            select: { id: true, ref: true },
+          })
+        : [];
+      const refMap = new Map(apps.map((a) => [a.id, a.ref]));
       return {
         total,
         items: rows.map((d) => ({
           id: d.id,
           applicationId: d.applicationId,
-          applicationReferenceCode: d.applicationId.slice(0, 8),
+          applicationReferenceCode: refMap.get(d.applicationId) ?? d.applicationId.slice(0, 8),
           requirementCode: d.docType,
           documentCategory: d.docType,
           originalFilename: d.s3Key ? d.s3Key.split('/').pop() ?? d.docType : d.docType,

@@ -90,3 +90,21 @@ export const confirmDocumentUploadSchema = {
     sha256Checksum: sha256HexSchema,
   }),
 };
+
+export const uploadCustomerDocumentSchema = {
+  params: uuidParamSchema,
+  body: z.object({
+    requirementCode: z.string().trim().min(2).max(64),
+    documentCategory: z.string().trim().min(2).max(64),
+    originalFileName: z.string().trim().min(1).max(255),
+    mimeType: z.enum(ALLOWED_DOCUMENT_MIMES),
+    contentBase64: z.string().min(4).max(10_000_000),
+  }),
+};
+
+export const customerDocumentIdParamSchema = {
+  params: z.object({
+    id: uuidSchema,
+    docId: uuidSchema,
+  }),
+};

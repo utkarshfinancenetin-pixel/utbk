@@ -89,5 +89,11 @@ export function createAdminApplicationsRouter(
     controller.reviewDocument
   );
 
+  router.get(
+    '/admin/documents/:id/download',
+    requirePermission(PERMISSIONS.DOCUMENT_REVIEW),
+    controller.downloadDocument
+  );
+
   return router;
 }

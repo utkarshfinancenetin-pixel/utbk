@@ -593,6 +593,145 @@ export function ApplicationsService(
     });
   },
 
+    async uploadCustomerDocument(params: {
+    actor: AuthActorContext;
+    applicationId: string;
+    requirementCode: string;
+    documentCategory: string;
+    originalFileName: string;
+    mimeType: string;
+    fileBytes: Buffer;
+    requestId: string;
+    storageProvider: {
+      name: string;
+      verifyMagicBytes: (headerBytes: Buffer, declaredMime: string) => boolean;
+      putObject: (args: {
+        applicationId: string;
+        documentId: string;
+        mimeType: string;
+        body: Buffer;
+      }) => Promise<{ objectKey: string; byteSize: number; sha256Checksum: string }>;
+    };
+  }) {
+    assertPermission(params.actor, PERMISSIONS.APPLICATION_WRITE_OWN);
+    if (!featureFlags.sensitiveDocuments) {
+      throw ForbiddenError('Document upload is currently disabled.');
+    }
+
+    const app = await repo.findById(params.applicationId);
+    if (!app) throw NotFoundError('Application not found');
+    if (app.customerId !== params.actor.customerId) {
+      throw ForbiddenError('Not authorized');
+    }
+
+    if (!ALLOWED_DOCUMENT_MIMES.includes(params.mimeType as (typeof ALLOWED_DOCUMENT_MIMES)[number])) {
+      throw BadInputError('Only PDF, JPEG, and PNG documents are permitted');
+    }
+    if (params.fileBytes.length === 0 || params.fileBytes.length > 5 * 1024 * 1024) {
+      throw BadInputError('File size must be between 1 byte and 5 MB');
+    }
+    if (!params.storageProvider.verifyMagicBytes(params.fileBytes.subarray(0, 8), params.mimeType)) {
+      throw BadInputError('Uploaded file content does not match the declared file type (PDF/JPEG/PNG).');
+    }
+
+    const stored = await params.storageProvider.putObject({
+      applicationId: app.id,
+      documentId: params.requirementCode.toLowerCase().replace(/[^a-z0-9_-]/g, '_'),
+      mimeType: params.mimeType,
+      body: params.fileBytes,
+    });
+
+    const doc = await uow.runInTransaction(async (tx) => {
+      const saved = await repo.createOrUpdateDocumentUploadIntent(
+        {
+          applicationId: app.id,
+          requirementCode: params.requirementCode,
+          documentCategory: params.documentCategory,
+          storageProvider: params.storageProvider.name,
+          objectKey: stored.objectKey,
+          originalFileName: params.originalFileName,
+          mimeType: params.mimeType,
+          uploadedByUserId: params.actor.userId,
+        },
+        tx
+      );
+      await repo.confirmDocumentUpload(
+        {
+          docId: saved.id,
+          byteSize: stored.byteSize,
+          sha256Checksum: stored.sha256Checksum,
+          scanStatus: 'CLEAN',
+          nextStatus: 'AVAILABLE_FOR_REVIEW',
+        },
+        tx
+      );
+      await outbox.enqueue(
+        buildOutboxEvent({
+          eventType: OUTBOX_EVENT_TYPES.DOCUMENT_UPLOAD_CONFIRMED,
+          aggregateType: 'DocumentMetadata',
+          aggregateId: saved.id,
+          aggregateVersion: 1,
+          correlationId: params.requestId,
+          actorId: params.actor.userId,
+          actorType: 'USER',
+          payload: { applicationId: app.id, requirementCode: params.requirementCode },
+        }),
+        tx
+      );
+      return saved;
+    });
+
+    return {
+      documentId: doc.id,
+      requirementCode: params.requirementCode,
+      status: 'UPLOADED',
+      byteSize: stored.byteSize,
+    };
+  },
+
+    async getCustomerDocumentForDownload(params: {
+    actor: AuthActorContext;
+    applicationId: string;
+    docId: string;
+    requestId: string;
+  }) {
+    assertPermission(params.actor, PERMISSIONS.APPLICATION_READ_OWN);
+    const doc = await repo.findDocumentById(params.docId);
+    if (!doc || doc.applicationId !== params.applicationId) {
+      throw NotFoundError('Document not found');
+    }
+    if (doc.customerId !== params.actor.customerId) {
+      throw ForbiddenError('Not authorized');
+    }
+    if (!doc.objectKey) {
+      throw NotFoundError('Document file not uploaded yet');
+    }
+    return {
+      objectKey: doc.objectKey,
+      mimeType: (doc as { mimeType?: string | null }).mimeType || 'application/octet-stream',
+      requirementCode: doc.requirementCode,
+    };
+  },
+
+    async getAdminDocumentForDownload(params: {
+    actor: AuthActorContext;
+    docId: string;
+    requestId: string;
+  }) {
+    assertPermission(params.actor, PERMISSIONS.DOCUMENT_REVIEW);
+    assertInternalMfa(params.actor);
+    const doc = await repo.findDocumentById(params.docId);
+    if (!doc) throw NotFoundError('Document not found');
+    if (!doc.objectKey) {
+      throw NotFoundError('Document file not uploaded yet');
+    }
+    return {
+      objectKey: doc.objectKey,
+      mimeType: (doc as { mimeType?: string | null }).mimeType || 'application/octet-stream',
+      requirementCode: doc.requirementCode,
+    };
+  },
+
     async listAdminApplications(actor: AuthActorContext, filter: { status?: ApplicationStatus; productSlug?: string; search?: string; limit: number; offset: number }) {
     assertPermission(actor, PERMISSIONS.APPLICATION_READ_ALL);
     assertInternalMfa(actor);

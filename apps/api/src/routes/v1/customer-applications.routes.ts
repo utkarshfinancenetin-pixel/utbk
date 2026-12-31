@@ -7,10 +7,12 @@ import {
   createCustomerApplicationSchema,
   createDocumentUploadIntentSchema,
   customerApplicationIdParamSchema,
+  customerDocumentIdParamSchema,
   listCustomerApplicationsSchema,
   respondInfoRequestSchema,
   saveApplicationStepSchema,
   submitApplicationSchema,
+  uploadCustomerDocumentSchema,
   withdrawApplicationSchema,
 } from '../../schemas/index.js';
 
@@ -100,6 +102,20 @@ export function createCustomerApplicationsRouter(
     requirePermission(PERMISSIONS.APPLICATION_WRITE_OWN),
     validateRequest(confirmDocumentUploadSchema),
     controller.confirmDocumentUpload
+  );
+
+  router.post(
+    '/customer/applications/:id/documents/upload',
+    requirePermission(PERMISSIONS.APPLICATION_WRITE_OWN),
+    validateRequest(uploadCustomerDocumentSchema),
+    controller.uploadDocumentDirect
+  );
+
+  router.get(
+    '/customer/applications/:id/documents/:docId/download',
+    requirePermission(PERMISSIONS.APPLICATION_READ_OWN),
+    validateRequest(customerDocumentIdParamSchema),
+    controller.downloadDocument
   );
 
   return router;

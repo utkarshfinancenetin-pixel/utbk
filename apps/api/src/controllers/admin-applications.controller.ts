@@ -1,5 +1,6 @@
 import type { ApplicationStatus, DocumentStatus } from '@utkarsh/contracts';
 import type { ApplicationsService } from '@utkarsh/domain';
+import type { DocumentStorageProvider } from '@utkarsh/integrations';
 import { HTTP_STATUS } from '../constants/index.js';
 import { asyncHandler } from '../errors/index.js';
 import { buildPaginationMeta, sendSuccess } from '../middleware/index.js';
@@ -7,7 +8,8 @@ import { buildPaginationMeta, sendSuccess } from '../middleware/index.js';
 export type AdminApplicationsController = ReturnType<typeof AdminApplicationsController>;
 
 export function AdminApplicationsController(
-  applicationsService: ApplicationsService
+  applicationsService: ApplicationsService,
+  storageProvider: DocumentStorageProvider
 ) {
   return {
     getOperationalDetail: asyncHandler(async (req, res) => {
@@ -114,6 +116,21 @@ export function AdminApplicationsController(
       requestId: req.requestId,
     });
     sendSuccess(req, res, result, HTTP_STATUS.OK);
+  }),
+
+    downloadDocument: asyncHandler(async (req, res) => {
+    const doc = await applicationsService.getAdminDocumentForDownload({
+      actor: req.actor!,
+      docId: String(req.params.id),
+      requestId: req.requestId,
+    });
+    const obj = await storageProvider.getObject(doc.objectKey);
+    const safeName = doc.objectKey.split('/').pop() || `${doc.requirementCode}`;
+    res.setHeader('Content-Type', doc.mimeType || obj.contentType);
+    res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.status(HTTP_STATUS.OK).send(obj.body);
   }),
   };
 }

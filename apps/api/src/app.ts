@@ -60,6 +60,11 @@ export function createApp(deps: AppDependencies): Express {
   app.use(cookieParser());
 
   app.use(
+    `${API_CONSTANTS.API_V1_PREFIX}/customer/applications/:id/documents/upload`,
+    express.json({ limit: '10mb' })
+  );
+
+  app.use(
     express.json({
       limit: API_CONSTANTS.JSON_BODY_LIMIT,
       verify: (req, _res, buf) => {

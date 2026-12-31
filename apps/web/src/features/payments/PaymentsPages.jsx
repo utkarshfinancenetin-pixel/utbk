@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { CheckCircle2, CreditCard, FileCheck2, FolderLock, Printer, ShieldCheck, Trash2, UploadCloud } from 'lucide-react';
+import React, { useState } from 'react';
+import { CheckCircle2, CreditCard, ExternalLink, FileCheck2, FolderLock, Printer, ShieldCheck, UploadCloud } from 'lucide-react';
 import { formatInrFromPaise, formatIstDateTime } from '@utkarsh/contracts';
 import {
   DataTable,
@@ -19,9 +19,11 @@ import {
   useGetAdminDocumentsQuery,
   useGetAdminPaymentsQuery,
   useGetCustomerApplicationsQuery,
+  useGetCustomerDocumentRequirementsQuery,
   useGetCustomerPaymentsQuery,
   useReconcileAdminPaymentMutation,
   useReviewAdminDocumentMutation,
+  useUploadCustomerDocumentMutation,
 } from '../../api/baseApi';
 
 export function CustomerPaymentsPage() {
@@ -145,108 +147,80 @@ export function CustomerPaymentsPage() {
 }
 
 const CUSTOMER_DOC_SLOTS = [
-  { key: 'pan_card', title: 'PAN Card', required: true, hint: 'Clear photo or PDF of your Permanent Account Number card' },
-  { key: 'aadhaar_card', title: 'Aadhaar Card', required: true, hint: 'Front & back copy (PDF/JPG/PNG) for identity & address check' },
-  { key: 'bank_statement', title: 'Bank Statement (6–12 Months)', required: true, hint: 'Primary bank account statement in PDF format' },
-  { key: 'income_proof', title: 'Income Proof', required: false, hint: 'Salary slips, Form 16, or latest ITR acknowledgement' },
-  { key: 'business_proof', title: 'Business / Udyam / GST Proof', required: false, hint: 'Udyam certificate, GST registration, or shop license (if applicable)' },
+  { key: 'PAN_CARD', category: 'KYC', title: 'PAN Card', required: true, hint: 'Clear photo or PDF of your Permanent Account Number card' },
+  { key: 'AADHAAR_CARD', category: 'KYC', title: 'Aadhaar Card', required: true, hint: 'Front & back copy (PDF/JPG/PNG) for identity & address check' },
+  { key: 'BANK_STATEMENT', category: 'BANKING', title: 'Bank Statement (6–12 Months)', required: true, hint: 'Primary bank account statement in PDF format' },
+  { key: 'INCOME_PROOF', category: 'INCOME', title: 'Income Proof', required: false, hint: 'Salary slips, Form 16, or latest ITR acknowledgement' },
+  { key: 'BUSINESS_PROOF', category: 'BUSINESS', title: 'Business / Udyam / GST Proof', required: false, hint: 'Udyam certificate, GST registration, or shop license (if applicable)' },
 ];
 
 const MAX_DOC_BYTES = 5 * 1024 * 1024;
-const ACCEPTED_DOC_TYPES = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'];
+const ACCEPTED_DOC_TYPES = ['application/pdf', 'image/png', 'image/jpeg'];
 
-function formatFileSize(bytes) {
-  if (!bytes || bytes < 1024) return `${bytes || 0} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(new Error('Could not read file'));
+    reader.readAsDataURL(file);
+  });
 }
 
 export function CustomerDocumentsPage() {
   const { data, isLoading, isError, error, refetch } = useGetCustomerApplicationsQuery({ limit: 50 });
+  const [uploadDocument] = useUploadCustomerDocumentMutation();
   const apps = data?.data?.items || [];
   const [selectedAppId, setSelectedAppId] = useState('');
-  const [uploads, setUploads] = useState({});
+  const [uploadingKey, setUploadingKey] = useState('');
   const [uploadError, setUploadError] = useState('');
   const [uploadNotice, setUploadNotice] = useState('');
 
   const activeApp = apps.find((a) => a.id === selectedAppId) || apps[0] || null;
-  const storageKey = activeApp ? `uf_docs_${activeApp.id}` : '';
+  const {
+    data: docRes,
+    isFetching: docsFetching,
+    refetch: refetchDocs,
+  } = useGetCustomerDocumentRequirementsQuery(activeApp?.id, {
+    skip: !activeApp?.id,
+  });
 
-  useEffect(() => {
-    if (!storageKey) {
-      setUploads({});
-      return;
-    }
-    try {
-      const raw = window.localStorage.getItem(storageKey);
-      setUploads(raw ? JSON.parse(raw) : {});
-    } catch {
-      setUploads({});
-    }
-  }, [storageKey]);
+  const serverDocs = docRes?.data?.documents || [];
+  const docByCode = new Map(serverDocs.map((d) => [d.requirementCode, d]));
 
-  const handleFileChange = (slotKey, slotTitle, event) => {
+  const handleFileChange = async (slot, event) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     setUploadError('');
     setUploadNotice('');
-    if (!file || !storageKey) return;
+    if (!file || !activeApp) return;
 
     if (!ACCEPTED_DOC_TYPES.includes(file.type)) {
-      setUploadError(`${slotTitle}: Only PDF, PNG, JPG, or WebP files are allowed.`);
+      setUploadError(`${slot.title}: Only PDF, PNG, or JPG files are allowed.`);
       return;
     }
     if (file.size > MAX_DOC_BYTES) {
-      setUploadError(`${slotTitle}: File size must be 5 MB or less.`);
+      setUploadError(`${slot.title}: File size must be 5 MB or less.`);
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      const next = {
-        ...uploads,
-        [slotKey]: {
-          name: file.name,
-          size: file.size,
-          type: file.type,
-          uploadedAt: new Date().toISOString(),
-          dataUrl: typeof reader.result === 'string' && file.size <= 750 * 1024 ? reader.result : '',
-        },
-      };
-      setUploads(next);
-      try {
-        window.localStorage.setItem(storageKey, JSON.stringify(next));
-      } catch {
-        const metaOnly = {
-          ...next,
-          [slotKey]: { ...next[slotKey], dataUrl: '' },
-        };
-        try {
-          window.localStorage.setItem(storageKey, JSON.stringify(metaOnly));
-        } catch {
-          // ignore storage quota failure
-        }
-      }
-      setUploadNotice(`${slotTitle} selected and saved for this application.`);
-    };
-    reader.onerror = () => {
-      setUploadError(`Could not read ${file.name}. Please try again.`);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleRemove = (slotKey, slotTitle) => {
-    if (!storageKey) return;
-    const next = { ...uploads };
-    delete next[slotKey];
-    setUploads(next);
+    setUploadingKey(slot.key);
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {
-      // ignore
+      const contentBase64 = await fileToBase64(file);
+      await uploadDocument({
+        applicationId: activeApp.id,
+        requirementCode: slot.key,
+        documentCategory: slot.category,
+        originalFileName: file.name,
+        mimeType: file.type,
+        contentBase64,
+      }).unwrap();
+      setUploadNotice(`${slot.title} uploaded securely to server storage.`);
+      await refetchDocs();
+    } catch (err) {
+      setUploadError(getApiErrorMessage(err, `Failed to upload ${slot.title}. Please try again.`));
+    } finally {
+      setUploadingKey('');
     }
-    setUploadError('');
-    setUploadNotice(`${slotTitle} removed.`);
   };
 
   if (isLoading) return <LoadingSkeleton variant="table" rows={4} />;
@@ -259,18 +233,21 @@ export function CustomerDocumentsPage() {
     );
   }
 
-  const uploadedCount = CUSTOMER_DOC_SLOTS.filter((s) => Boolean(uploads[s.key])).length;
+  const uploadedCount = CUSTOMER_DOC_SLOTS.filter((s) => {
+    const doc = docByCode.get(s.key);
+    return doc && ['UPLOADED', 'VERIFIED', 'AVAILABLE_FOR_REVIEW'].includes(doc.status);
+  }).length;
 
   return (
     <div style={{ display: 'grid', gap: 18 }}>
       <PageHeader
         title="Documents &amp; KYC Uploads"
-        subtitle="Upload your PAN, Aadhaar, bank statement, and supporting documents directly for faster verification."
+        subtitle="Upload your PAN, Aadhaar, bank statement, and supporting documents securely for verification."
       />
 
       <div className="uf-banner-compliance">
         <FolderLock size={16} style={{ display: 'inline', verticalAlign: 'text-bottom', marginRight: 6 }} />
-        <strong>Supported Formats:</strong> PDF, PNG, JPG, or WebP (max 5 MB per file). Files attached here are currently stored as a local browser preview until secure cloud storage upload is enabled.
+        <strong>Encrypted Server Storage:</strong> Files are validated on the server and stored privately for authorized review only. Supported formats: PDF, PNG, JPG (max 5 MB per file).
       </div>
 
       {uploadError && <ErrorState message={uploadError} />}
@@ -309,7 +286,7 @@ export function CustomerDocumentsPage() {
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <span className="uf-tabular" style={{ fontSize: 13, fontWeight: 600, color: 'var(--uf-navy)' }}>
-                {uploadedCount} / {CUSTOMER_DOC_SLOTS.length} Uploaded
+                {docsFetching ? 'Syncing...' : `${uploadedCount} / ${CUSTOMER_DOC_SLOTS.length} Uploaded`}
               </span>
               {apps.length > 1 && (
                 <select
@@ -331,7 +308,11 @@ export function CustomerDocumentsPage() {
 
           <div style={{ display: 'grid', gap: 12 }}>
             {CUSTOMER_DOC_SLOTS.map((slot) => {
-              const file = uploads[slot.key];
+              const doc = docByCode.get(slot.key);
+              const isUploaded = doc && ['UPLOADED', 'VERIFIED', 'AVAILABLE_FOR_REVIEW'].includes(doc.status);
+              const isVerified = doc?.status === 'VERIFIED';
+              const isRejected = doc?.status === 'REJECTED';
+              const isBusy = uploadingKey === slot.key;
               const inputId = `uf-doc-upload-${slot.key}`;
               return (
                 <div
@@ -361,7 +342,7 @@ export function CustomerDocumentsPage() {
                       >
                         {slot.required ? 'Required' : 'Optional'}
                       </span>
-                      {file && (
+                      {isVerified && (
                         <span
                           style={{
                             display: 'inline-flex',
@@ -375,43 +356,77 @@ export function CustomerDocumentsPage() {
                             color: '#166534',
                           }}
                         >
+                          <CheckCircle2 size={12} /> Verified
+                        </span>
+                      )}
+                      {isUploaded && !isVerified && (
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                            padding: '2px 8px',
+                            borderRadius: 999,
+                            background: '#dbeafe',
+                            color: '#1e40af',
+                          }}
+                        >
                           <CheckCircle2 size={12} /> Uploaded
                         </span>
                       )}
+                      {isRejected && (
+                        <StatusBadge status="REJECTED" label="Re-upload Needed" />
+                      )}
                     </div>
                     <span style={{ fontSize: 12.5, color: 'var(--uf-muted)' }}>{slot.hint}</span>
-                    {file && (
+                    {doc && isUploaded && (
                       <div className="uf-tabular" style={{ fontSize: 12.5, color: '#0f172a', marginTop: 2 }}>
-                        <strong>{file.name}</strong> &bull; {formatFileSize(file.size)} &bull; Saved {formatIstDateTime(file.uploadedAt)}
+                        <strong>{doc.originalFilename || slot.title}</strong> &bull; Uploaded {formatIstDateTime(doc.updatedAt || doc.createdAt)}
+                      </div>
+                    )}
+                    {isRejected && doc?.rejectionReasonSafe && (
+                      <div style={{ fontSize: 12.5, color: '#b91c1c', marginTop: 2 }}>
+                        Reason: {doc.rejectionReasonSafe}
                       </div>
                     )}
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    {doc && (isUploaded || isRejected) && (
+                      <a
+                        href={`/api/v1/customer/applications/${activeApp.id}/documents/${doc.id}/download`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-outline btn-sm"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}
+                      >
+                        <ExternalLink size={14} /> View
+                      </a>
+                    )}
                     <input
                       id={inputId}
                       type="file"
-                      accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"
+                      accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                      disabled={isBusy}
                       style={{ display: 'none' }}
-                      onChange={(e) => handleFileChange(slot.key, slot.title, e)}
+                      onChange={(e) => handleFileChange(slot, e)}
                     />
                     <label
                       htmlFor={inputId}
-                      className={file ? 'btn btn-outline btn-sm' : 'btn btn-primary btn-sm'}
-                      style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, margin: 0 }}
+                      className={isUploaded ? 'btn btn-outline btn-sm' : 'btn btn-primary btn-sm'}
+                      style={{
+                        cursor: isBusy ? 'wait' : 'pointer',
+                        opacity: isBusy ? 0.65 : 1,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        margin: 0,
+                      }}
                     >
-                      <UploadCloud size={14} /> {file ? 'Replace' : 'Upload'}
+                      <UploadCloud size={14} /> {isBusy ? 'Uploading...' : isUploaded ? 'Replace' : 'Upload'}
                     </label>
-                    {file && (
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-sm"
-                        style={{ color: '#b91c1c', borderColor: '#fecaca' }}
-                        onClick={() => handleRemove(slot.key, slot.title)}
-                      >
-                        <Trash2 size={14} /> Remove
-                      </button>
-                    )}
                   </div>
                 </div>
               );
@@ -422,7 +437,7 @@ export function CustomerDocumentsPage() {
             columns={[
               { key: 'ref', header: 'Application Ref', render: (a) => <strong className="uf-tabular">{a.referenceCode}</strong> },
               { key: 'product', header: 'Product', render: (a) => a.productTitle },
-              { key: 'mode', header: 'Upload Mode', render: () => 'Direct Customer Upload' },
+              { key: 'mode', header: 'Upload Mode', render: () => 'Direct Encrypted Upload' },
               { key: 'status', header: 'Status', render: (a) => <StatusBadge status={a.status} /> },
             ]}
             rows={apps}
@@ -585,8 +600,8 @@ export function AdminDocumentsPage() {
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       <PageHeader
-        title="Application Document Checklists (Metadata-Only Safe)"
-        subtitle="Local file collection stays gated by FEATURE_SENSITIVE_DOCUMENTS=false; track lender-managed checklist verification."
+        title="Application Documents &amp; KYC Review"
+        subtitle="Inspect uploaded customer documents directly from encrypted server storage and mark them verified or rejected."
       />
 
       {notice && <div className="uf-banner-compliance">{notice}</div>}
@@ -606,7 +621,7 @@ export function AdminDocumentsPage() {
           {
             key: 'mode',
             header: 'Handling Mode',
-            render: (d) => (d.lenderManaged ? 'Lender-Managed' : 'Encrypted Vault'),
+            render: () => 'Encrypted Vault (S3)',
           },
           {
             key: 'status',
@@ -617,25 +632,52 @@ export function AdminDocumentsPage() {
             key: 'action',
             header: 'Review Action',
             align: 'right',
-            render: (d) =>
-              d.status === 'AVAILABLE_FOR_REVIEW' || d.status === 'LENDER_MANAGED' ? (
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  onClick={async () => {
-                    await reviewDoc({ id: d.id, decision: 'VERIFIED', reasonSafe: 'Checklist verified' }).unwrap();
-                    setNotice(`${d.requirementCode} marked VERIFIED.`);
-                  }}
-                >
-                  <FileCheck2 size={14} /> Mark Verified
-                </button>
-              ) : null,
+            render: (d) => (
+              <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                {['UPLOADED', 'AVAILABLE_FOR_REVIEW', 'VERIFIED', 'REJECTED'].includes(d.status) && (
+                  <a
+                    href={`/api/v1/admin/documents/${d.id}/download`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-outline btn-sm"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none' }}
+                  >
+                    <ExternalLink size={14} /> View
+                  </a>
+                )}
+                {['UPLOADED', 'AVAILABLE_FOR_REVIEW'].includes(d.status) && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={async () => {
+                        await reviewDoc({ id: d.id, decision: 'VERIFIED', reasonSafe: 'Document verified' }).unwrap();
+                        setNotice(`${d.requirementCode} marked VERIFIED.`);
+                      }}
+                    >
+                      <FileCheck2 size={14} /> Verify
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      style={{ color: '#b91c1c', borderColor: '#fecaca' }}
+                      onClick={async () => {
+                        await reviewDoc({ id: d.id, decision: 'REJECTED', reasonSafe: 'Please re-upload a clearer copy.' }).unwrap();
+                        setNotice(`${d.requirementCode} marked REJECTED.`);
+                      }}
+                    >
+                      Reject
+                    </button>
+                  </>
+                )}
+              </div>
+            ),
           },
         ]}
         rows={docs}
         rowKey={(d) => d.id}
         emptyTitle="No document items"
-        emptyDescription="Submitted applications generate product document checklist entries automatically."
+        emptyDescription="Customer uploads appear here automatically for verification."
       />
     </div>
   );

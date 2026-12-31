@@ -76,7 +76,8 @@ export function createApiControllers(
       services.storageProvider
     ),
     adminApplications: AdminApplicationsController(
-      services.applicationsService
+      services.applicationsService,
+      services.storageProvider
     ),
     supportPrivacy: SupportPrivacyController(
       services.supportService,

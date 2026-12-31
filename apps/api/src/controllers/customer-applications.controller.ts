@@ -145,5 +145,38 @@ export function CustomerApplicationsController(
     });
     sendSuccess(req, res, result, HTTP_STATUS.OK);
   }),
+
+    uploadDocumentDirect: asyncHandler(async (req, res) => {
+    const rawBase64 = String(req.body.contentBase64 || '').replace(/^data:[^;]+;base64,/, '');
+    const fileBytes = Buffer.from(rawBase64, 'base64');
+    const result = await applicationsService.uploadCustomerDocument({
+      actor: req.actor!,
+      applicationId: String(req.params.id),
+      requirementCode: req.body.requirementCode,
+      documentCategory: req.body.documentCategory,
+      originalFileName: req.body.originalFileName,
+      mimeType: req.body.mimeType,
+      fileBytes,
+      requestId: req.requestId,
+      storageProvider,
+    });
+    sendSuccess(req, res, result, HTTP_STATUS.CREATED);
+  }),
+
+    downloadDocument: asyncHandler(async (req, res) => {
+    const doc = await applicationsService.getCustomerDocumentForDownload({
+      actor: req.actor!,
+      applicationId: String(req.params.id),
+      docId: String(req.params.docId),
+      requestId: req.requestId,
+    });
+    const obj = await storageProvider.getObject(doc.objectKey);
+    const safeName = doc.objectKey.split('/').pop() || `${doc.requirementCode}`;
+    res.setHeader('Content-Type', doc.mimeType || obj.contentType);
+    res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.status(HTTP_STATUS.OK).send(obj.body);
+  }),
   };
 }

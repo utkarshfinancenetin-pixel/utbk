@@ -1,12 +1,15 @@
 import crypto from 'node:crypto';
 import {
+  CreateBucketCommand,
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadBucketCommand,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type {
+  DocumentObjectData,
   DocumentStorageProvider,
   DocumentUploadIntentResult,
 } from './storage-and-sheets.js';
@@ -31,6 +34,19 @@ export function S3DocumentStorageProvider(cfg: S3StorageConfig): DocumentStorage
     },
   });
 
+  let bucketReady = false;
+
+  async function ensureBucket(): Promise<void> {
+    if (bucketReady) return;
+    try {
+      await s3.send(new HeadBucketCommand({ Bucket: cfg.bucket }));
+      bucketReady = true;
+    } catch {
+      await s3.send(new CreateBucketCommand({ Bucket: cfg.bucket }));
+      bucketReady = true;
+    }
+  }
+
   return {
     name: `s3-${region}`,
 
@@ -43,6 +59,7 @@ export function S3DocumentStorageProvider(cfg: S3StorageConfig): DocumentStorage
       if (!cfg.bucket || !cfg.accessKeyId || !cfg.secretAccessKey) {
         throw new Error('S3 document storage credentials are not configured');
       }
+      await ensureBucket();
       const ext =
         params.mimeType === 'application/pdf'
           ? 'pdf'
@@ -60,6 +77,65 @@ export function S3DocumentStorageProvider(cfg: S3StorageConfig): DocumentStorage
         objectKey,
         uploadUrl,
         expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+      };
+    },
+
+    async putObject(params: {
+      applicationId: string;
+      documentId: string;
+      mimeType: string;
+      body: Buffer;
+    }): Promise<{ objectKey: string; byteSize: number; sha256Checksum: string }> {
+      if (!cfg.bucket || !cfg.accessKeyId || !cfg.secretAccessKey) {
+        throw new Error('S3 document storage credentials are not configured');
+      }
+      await ensureBucket();
+      const ext =
+        params.mimeType === 'application/pdf'
+          ? 'pdf'
+          : params.mimeType === 'image/png'
+            ? 'png'
+            : 'jpg';
+      const objectKey = `${region}/private/${params.applicationId}/${params.documentId}-${crypto.randomUUID()}.${ext}`;
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: cfg.bucket,
+          Key: objectKey,
+          ContentType: params.mimeType,
+          Body: params.body,
+        })
+      );
+      return {
+        objectKey,
+        byteSize: params.body.length,
+        sha256Checksum: crypto.createHash('sha256').update(params.body).digest('hex'),
+      };
+    },
+
+    async getObject(objectKey: string): Promise<DocumentObjectData> {
+      if (!cfg.bucket || !cfg.accessKeyId || !cfg.secretAccessKey) {
+        throw new Error('S3 document storage credentials are not configured');
+      }
+      const res = await s3.send(
+        new GetObjectCommand({
+          Bucket: cfg.bucket,
+          Key: objectKey,
+        })
+      );
+      const chunks: Uint8Array[] = [];
+      if (res.Body && typeof (res.Body as { transformToByteArray?: () => Promise<Uint8Array> }).transformToByteArray === 'function') {
+        const bytes = await (res.Body as { transformToByteArray: () => Promise<Uint8Array> }).transformToByteArray();
+        return {
+          body: Buffer.from(bytes),
+          contentType: res.ContentType || 'application/octet-stream',
+        };
+      }
+      for await (const chunk of res.Body as AsyncIterable<Uint8Array>) {
+        chunks.push(chunk);
+      }
+      return {
+        body: Buffer.concat(chunks),
+        contentType: res.ContentType || 'application/octet-stream',
       };
     },
 

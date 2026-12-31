@@ -409,6 +409,18 @@ export const baseApi = createApi({
       query: (params = {}) => ({ url: '/admin/documents', params }),
       providesTags: ['Documents'],
     }),
+    getCustomerDocumentRequirements: builder.query({
+      query: (applicationId) => `/customer/applications/${applicationId}/document-requirements`,
+      providesTags: (_r, _e, id) => [{ type: 'Documents', id }, 'Documents'],
+    }),
+    uploadCustomerDocument: builder.mutation({
+      query: ({ applicationId, ...body }) => ({
+        url: `/customer/applications/${applicationId}/documents/upload`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (_r, _e, { applicationId }) => [{ type: 'Documents', id: applicationId }, 'Documents', 'Applications'],
+    }),
     reviewAdminDocument: builder.mutation({
       query: ({ id, ...body }) => ({ url: `/admin/documents/${id}/review`, method: 'POST', body }),
       invalidatesTags: ['Documents', 'Applications'],
@@ -569,6 +581,8 @@ export const {
   useGetAdminCommunicationsQuery,
   useUpdateAdminCommunicationTemplateMutation,
   useGetAdminDocumentsQuery,
+  useGetCustomerDocumentRequirementsQuery,
+  useUploadCustomerDocumentMutation,
   useReviewAdminDocumentMutation,
   useRecordAdminLenderOutcomeMutation,
   useGetCustomerPaymentsQuery,

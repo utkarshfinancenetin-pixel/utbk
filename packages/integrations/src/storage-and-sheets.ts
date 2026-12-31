@@ -54,6 +54,11 @@ export interface DocumentUploadIntentResult {
   expiresAt: string;
 }
 
+export interface DocumentObjectData {
+  body: Buffer;
+  contentType: string;
+}
+
 export interface DocumentStorageProvider {
   readonly name: string;
   createUploadIntent(params: {
@@ -62,12 +67,20 @@ export interface DocumentStorageProvider {
     mimeType: string;
     maxBytes: number;
   }): Promise<DocumentUploadIntentResult>;
+  putObject(params: {
+    applicationId: string;
+    documentId: string;
+    mimeType: string;
+    body: Buffer;
+  }): Promise<{ objectKey: string; byteSize: number; sha256Checksum: string }>;
+  getObject(objectKey: string): Promise<DocumentObjectData>;
   createDownloadUrl(objectKey: string, ttlSeconds?: number): Promise<string>;
   verifyMagicBytes(headerBytes: Buffer, declaredMime: string): boolean;
   deleteObject(objectKey: string): Promise<void>;
 }
 
 export function MockDocumentStorageProvider(): DocumentStorageProvider {
+  const memoryObjects = new Map<string, DocumentObjectData>();
   return {
     name: 'mock-india-vault',
     async createUploadIntent(params: {
@@ -82,6 +95,31 @@ export function MockDocumentStorageProvider(): DocumentStorageProvider {
         uploadUrl: `sandbox-storage://upload/${objectKey}`,
         expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
       };
+    },
+    async putObject(params: {
+      applicationId: string;
+      documentId: string;
+      mimeType: string;
+      body: Buffer;
+    }) {
+      const ext =
+        params.mimeType === 'application/pdf'
+          ? 'pdf'
+          : params.mimeType === 'image/png'
+            ? 'png'
+            : 'jpg';
+      const objectKey = `ap-south-1/private/${params.applicationId}/${params.documentId}-${crypto.randomUUID()}.${ext}`;
+      memoryObjects.set(objectKey, { body: params.body, contentType: params.mimeType });
+      return {
+        objectKey,
+        byteSize: params.body.length,
+        sha256Checksum: crypto.createHash('sha256').update(params.body).digest('hex'),
+      };
+    },
+    async getObject(objectKey: string): Promise<DocumentObjectData> {
+      const found = memoryObjects.get(objectKey);
+      if (!found) throw new Error('Document object not found in storage');
+      return found;
     },
     async createDownloadUrl(objectKey: string, _ttlSeconds = 120): Promise<string> {
       return `sandbox-storage://download/${objectKey}?signed=${crypto.randomBytes(8).toString('hex')}`;
