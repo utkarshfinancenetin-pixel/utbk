@@ -370,6 +370,56 @@ export function CustomerApplicationWizardPage() {
     };
   }, [pincodeQuery, stepNum, selectedState]);
 
+  const states = useMemo(() => {
+    const pkgStates = State.getStatesOfCountry('IN').map((s) => ({
+      code: s.isoCode,
+      name: s.name,
+    }));
+    const apiStates = statesRes?.data?.states ?? [];
+    const seen = new Set();
+    return [...pkgStates, ...apiStates]
+      .filter((s) => {
+        if (!s?.code || seen.has(s.code)) return false;
+        seen.add(s.code);
+        return true;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [statesRes?.data?.states]);
+
+  const districts = useMemo(() => {
+    const pkgCities = City.getCitiesOfState('IN', selectedState).map((c) => ({
+      id: c.name,
+      name: c.name,
+    }));
+    const apiDistricts = districtsRes?.data?.districts ?? [];
+    const seen = new Set();
+    return [...apiDistricts, ...pkgCities]
+      .filter((d) => {
+        const key = String(d?.name || '').toLowerCase();
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [selectedState, districtsRes?.data?.districts]);
+
+  const cities = useMemo(() => {
+    const pkgCities = City.getCitiesOfState('IN', selectedState).map((c) => ({
+      id: c.name,
+      name: c.name,
+    }));
+    const apiCities = citiesRes?.data?.cities ?? [];
+    const seen = new Set();
+    return [...apiCities, ...pkgCities]
+      .filter((c) => {
+        const key = String(c?.name || '').toLowerCase();
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [selectedState, citiesRes?.data?.cities]);
+
   const completedStepKeys = useMemo(
     () => new Set((app?.steps ?? []).filter((s) => s.isComplete).map((s) => s.stepKey)),
     [app?.steps]
@@ -538,56 +588,6 @@ export function CustomerApplicationWizardPage() {
       setSaveError(getApiErrorMessage(err, 'Unable to submit application'));
     }
   };
-
-  const states = useMemo(() => {
-    const pkgStates = State.getStatesOfCountry('IN').map((s) => ({
-      code: s.isoCode,
-      name: s.name,
-    }));
-    const apiStates = statesRes?.data?.states ?? [];
-    const seen = new Set();
-    return [...pkgStates, ...apiStates]
-      .filter((s) => {
-        if (!s?.code || seen.has(s.code)) return false;
-        seen.add(s.code);
-        return true;
-      })
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [statesRes?.data?.states]);
-
-  const districts = useMemo(() => {
-    const pkgCities = City.getCitiesOfState('IN', selectedState).map((c) => ({
-      id: c.name,
-      name: c.name,
-    }));
-    const apiDistricts = districtsRes?.data?.districts ?? [];
-    const seen = new Set();
-    return [...apiDistricts, ...pkgCities]
-      .filter((d) => {
-        const key = String(d?.name || '').toLowerCase();
-        if (!key || seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      })
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [selectedState, districtsRes?.data?.districts]);
-
-  const cities = useMemo(() => {
-    const pkgCities = City.getCitiesOfState('IN', selectedState).map((c) => ({
-      id: c.name,
-      name: c.name,
-    }));
-    const apiCities = citiesRes?.data?.cities ?? [];
-    const seen = new Set();
-    return [...apiCities, ...pkgCities]
-      .filter((c) => {
-        const key = String(c?.name || '').toLowerCase();
-        if (!key || seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      })
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [selectedState, citiesRes?.data?.cities]);
 
   const pincodeHints = livePinHints.length > 0 ? livePinHints : pinSearchRes?.data?.pincodes ?? [];
   const docReqs = formDefRes?.data?.form?.documentRequirements ?? [];
