@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { City, State } from 'country-state-city';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -313,6 +314,9 @@ export function CustomerApplicationWizardPage() {
     }
   }, [app?.version, localVersion]);
 
+  const [livePinHints, setLivePinHints] = useState([]);
+  const [pinLookupLoading, setPinLookupLoading] = useState(false);
+
   const selectedState = stepPayloads.address_geography.stateCode || 'GJ';
   const selectedDistrict = stepPayloads.address_geography.districtId || '';
   const pincodeQuery = stepPayloads.address_geography.pincode || '';
@@ -321,6 +325,50 @@ export function CustomerApplicationWizardPage() {
   const { data: pinSearchRes } = useSearchPincodesQuery(pincodeQuery, {
     skip: stepNum !== 3 || pincodeQuery.length < 4,
   });
+
+  // Free live India Post PIN code lookup when user types 6 digits
+  useEffect(() => {
+    if (stepNum !== 3 || !/^\d{6}$/.test(pincodeQuery)) {
+      setLivePinHints([]);
+      return;
+    }
+    let cancelled = false;
+    setPinLookupLoading(true);
+    fetch(`https://api.postalpincode.in/pincode/${pincodeQuery}`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (cancelled) return;
+        const entry = Array.isArray(json) ? json[0] : null;
+        if (entry?.Status !== 'Success' || !Array.isArray(entry.PostOffice)) {
+          setLivePinHints([]);
+          return;
+        }
+        const allStates = State.getStatesOfCountry('IN');
+        const mapped = entry.PostOffice.slice(0, 5).map((po) => {
+          const matchedState = allStates.find(
+            (s) => s.name.toLowerCase() === String(po.State || '').toLowerCase()
+          );
+          return {
+            pincode: pincodeQuery,
+            areaName: po.Name || '',
+            cityName: po.Block && po.Block !== 'NA' ? po.Block : po.District || '',
+            districtName: po.District || '',
+            stateName: po.State || '',
+            stateCode: matchedState?.isoCode || selectedState,
+          };
+        });
+        setLivePinHints(mapped);
+      })
+      .catch(() => {
+        if (!cancelled) setLivePinHints([]);
+      })
+      .finally(() => {
+        if (!cancelled) setPinLookupLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pincodeQuery, stepNum, selectedState]);
 
   const completedStepKeys = useMemo(
     () => new Set((app?.steps ?? []).filter((s) => s.isComplete).map((s) => s.stepKey)),
@@ -491,10 +539,57 @@ export function CustomerApplicationWizardPage() {
     }
   };
 
-  const states = statesRes?.data?.states ?? [];
-  const districts = districtsRes?.data?.districts ?? [];
-  const cities = citiesRes?.data?.cities ?? [];
-  const pincodeHints = pinSearchRes?.data?.pincodes ?? [];
+  const states = useMemo(() => {
+    const pkgStates = State.getStatesOfCountry('IN').map((s) => ({
+      code: s.isoCode,
+      name: s.name,
+    }));
+    const apiStates = statesRes?.data?.states ?? [];
+    const seen = new Set();
+    return [...pkgStates, ...apiStates]
+      .filter((s) => {
+        if (!s?.code || seen.has(s.code)) return false;
+        seen.add(s.code);
+        return true;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [statesRes?.data?.states]);
+
+  const districts = useMemo(() => {
+    const pkgCities = City.getCitiesOfState('IN', selectedState).map((c) => ({
+      id: c.name,
+      name: c.name,
+    }));
+    const apiDistricts = districtsRes?.data?.districts ?? [];
+    const seen = new Set();
+    return [...apiDistricts, ...pkgCities]
+      .filter((d) => {
+        const key = String(d?.name || '').toLowerCase();
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [selectedState, districtsRes?.data?.districts]);
+
+  const cities = useMemo(() => {
+    const pkgCities = City.getCitiesOfState('IN', selectedState).map((c) => ({
+      id: c.name,
+      name: c.name,
+    }));
+    const apiCities = citiesRes?.data?.cities ?? [];
+    const seen = new Set();
+    return [...apiCities, ...pkgCities]
+      .filter((c) => {
+        const key = String(c?.name || '').toLowerCase();
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [selectedState, citiesRes?.data?.cities]);
+
+  const pincodeHints = livePinHints.length > 0 ? livePinHints : pinSearchRes?.data?.pincodes ?? [];
   const docReqs = formDefRes?.data?.form?.documentRequirements ?? [];
 
   return (
@@ -785,7 +880,12 @@ export function CustomerApplicationWizardPage() {
                   {renderFieldErr('cityId')}
                 </FormField>
 
-                <FormField id="st3Pin" label="PIN Code" required hint="6-digit Indian postal code">
+                <FormField
+                  id="st3Pin"
+                  label="PIN Code"
+                  required
+                  hint={pinLookupLoading ? 'Looking up India Post PIN...' : '6-digit Indian postal code (auto-fills location)'}
+                >
                   <input
                     id="st3Pin"
                     maxLength={6}
@@ -815,21 +915,24 @@ export function CustomerApplicationWizardPage() {
                 >
                   <MapPin size={14} style={{ color: 'var(--uf-blue)' }} />
                   <span>Matched PIN records:</span>
-                  {pincodeHints.slice(0, 3).map((p) => (
+                  {pincodeHints.slice(0, 3).map((p, idx) => (
                     <button
-                      key={`${p.pincode}-${p.cityName}`}
+                      key={`${p.pincode}-${p.areaName || p.cityName}-${idx}`}
                       type="button"
                       className="btn btn-outline btn-sm"
                       onClick={() =>
                         updateCurrentPayload({
                           pincode: p.pincode,
                           stateCode: p.stateCode || selectedState,
+                          districtId: p.districtName || '',
                           districtName: p.districtName || '',
-                          cityName: p.cityName || '',
+                          cityId: p.cityName || p.districtName || '',
+                          cityName: p.cityName || p.districtName || '',
+                          addressLine: p.areaName || stepPayloads.address_geography.addressLine || '',
                         })
                       }
                     >
-                      {p.pincode} • {p.cityName}, {p.stateCode}
+                      {p.pincode} • {p.areaName ? `${p.areaName}, ` : ''}{p.cityName}, {p.stateCode}
                     </button>
                   ))}
                 </div>

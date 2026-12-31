@@ -13,6 +13,7 @@
     "@reduxjs/toolkit": "2.6.1",
     "@utkarsh/contracts": "workspace:*",
     "@utkarsh/ui": "workspace:*",
+    "country-state-city": "^3.2.1",
     "framer-motion": "^15.0.3",
     "lucide-react": "^1.27.0",
     "react": "^19.2.7",
