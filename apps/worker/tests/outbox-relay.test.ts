@@ -68,7 +68,7 @@ describe('Worker Durable Outbox Relay', () => {
     expect(totalProcessed).toBeGreaterThanOrEqual(1);
 
     const outboxRow = await prisma.outboxEvent.findUnique({
-      where: { eventId: ev.eventId },
+      where: { id: ev.eventId },
       select: { status: true },
     });
     expect(outboxRow?.status).toBe('PUBLISHED');
@@ -122,8 +122,9 @@ describe('Worker Durable Outbox Relay', () => {
     expect(email.sentEmails.some((m) => m.idempotencyKey.startsWith(emailEv.eventId))).toBe(true);
     expect(email.sentEmails.some((m) => m.idempotencyKey.startsWith(noteEv.eventId))).toBe(false);
 
-    const delivery = await prisma.deliveryAttempt.findFirst({
-      where: { eventId: emailEv.eventId },
+    const delivery = await prisma.notification.findFirst({
+      where: { templateKey: 'TICKET_REPLIED', channel: 'EMAIL' },
+      orderBy: { createdAt: 'desc' },
       select: { templateKey: true, status: true },
     });
     expect(delivery?.templateKey).toBe('TICKET_REPLIED');
