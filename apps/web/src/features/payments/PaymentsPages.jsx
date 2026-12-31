@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { CreditCard, FileCheck2, FolderLock, Printer, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { CheckCircle2, CreditCard, FileCheck2, FolderLock, Printer, ShieldCheck, Trash2, UploadCloud } from 'lucide-react';
 import { formatInrFromPaise, formatIstDateTime } from '@utkarsh/contracts';
 import {
   DataTable,
@@ -144,8 +144,111 @@ export function CustomerPaymentsPage() {
   );
 }
 
+const CUSTOMER_DOC_SLOTS = [
+  { key: 'pan_card', title: 'PAN Card', required: true, hint: 'Clear photo or PDF of your Permanent Account Number card' },
+  { key: 'aadhaar_card', title: 'Aadhaar Card', required: true, hint: 'Front & back copy (PDF/JPG/PNG) for identity & address check' },
+  { key: 'bank_statement', title: 'Bank Statement (6–12 Months)', required: true, hint: 'Primary bank account statement in PDF format' },
+  { key: 'income_proof', title: 'Income Proof', required: false, hint: 'Salary slips, Form 16, or latest ITR acknowledgement' },
+  { key: 'business_proof', title: 'Business / Udyam / GST Proof', required: false, hint: 'Udyam certificate, GST registration, or shop license (if applicable)' },
+];
+
+const MAX_DOC_BYTES = 5 * 1024 * 1024;
+const ACCEPTED_DOC_TYPES = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'];
+
+function formatFileSize(bytes) {
+  if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
 export function CustomerDocumentsPage() {
   const { data, isLoading, isError, error, refetch } = useGetCustomerApplicationsQuery({ limit: 50 });
+  const apps = data?.data?.items || [];
+  const [selectedAppId, setSelectedAppId] = useState('');
+  const [uploads, setUploads] = useState({});
+  const [uploadError, setUploadError] = useState('');
+  const [uploadNotice, setUploadNotice] = useState('');
+
+  const activeApp = apps.find((a) => a.id === selectedAppId) || apps[0] || null;
+  const storageKey = activeApp ? `uf_docs_${activeApp.id}` : '';
+
+  useEffect(() => {
+    if (!storageKey) {
+      setUploads({});
+      return;
+    }
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      setUploads(raw ? JSON.parse(raw) : {});
+    } catch {
+      setUploads({});
+    }
+  }, [storageKey]);
+
+  const handleFileChange = (slotKey, slotTitle, event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    setUploadError('');
+    setUploadNotice('');
+    if (!file || !storageKey) return;
+
+    if (!ACCEPTED_DOC_TYPES.includes(file.type)) {
+      setUploadError(`${slotTitle}: Only PDF, PNG, JPG, or WebP files are allowed.`);
+      return;
+    }
+    if (file.size > MAX_DOC_BYTES) {
+      setUploadError(`${slotTitle}: File size must be 5 MB or less.`);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const next = {
+        ...uploads,
+        [slotKey]: {
+          name: file.name,
+          size: file.size,
+          type: file.type,
+          uploadedAt: new Date().toISOString(),
+          dataUrl: typeof reader.result === 'string' && file.size <= 750 * 1024 ? reader.result : '',
+        },
+      };
+      setUploads(next);
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {
+        const metaOnly = {
+          ...next,
+          [slotKey]: { ...next[slotKey], dataUrl: '' },
+        };
+        try {
+          window.localStorage.setItem(storageKey, JSON.stringify(metaOnly));
+        } catch {
+          // ignore storage quota failure
+        }
+      }
+      setUploadNotice(`${slotTitle} selected and saved for this application.`);
+    };
+    reader.onerror = () => {
+      setUploadError(`Could not read ${file.name}. Please try again.`);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemove = (slotKey, slotTitle) => {
+    if (!storageKey) return;
+    const next = { ...uploads };
+    delete next[slotKey];
+    setUploads(next);
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    setUploadError('');
+    setUploadNotice(`${slotTitle} removed.`);
+  };
+
   if (isLoading) return <LoadingSkeleton variant="table" rows={4} />;
   if (isError) {
     return (
@@ -155,52 +258,180 @@ export function CustomerDocumentsPage() {
       />
     );
   }
-  const apps = data?.data?.items || [];
+
+  const uploadedCount = CUSTOMER_DOC_SLOTS.filter((s) => Boolean(uploads[s.key])).length;
 
   return (
     <div style={{ display: 'grid', gap: 18 }}>
       <PageHeader
-        title="Document Vault &amp; Verification Policy"
-        subtitle="Default safe policy: Sensitive KYC and bank statements are routed directly to the regulated lending partner's portal upon handoff."
+        title="Documents &amp; KYC Uploads"
+        subtitle="Upload your PAN, Aadhaar, bank statement, and supporting documents directly for faster verification."
       />
 
       <div className="uf-banner-compliance">
         <FolderLock size={16} style={{ display: 'inline', verticalAlign: 'text-bottom', marginRight: 6 }} />
-        <strong>Privacy-First Verification:</strong> Raw Aadhaar, PAN PDFs, and bank statements are never stored here unnecessarily. Documents are shared directly with the regulated lending partner during official verification handoff.
+        <strong>Supported Formats:</strong> PDF, PNG, JPG, or WebP (max 5 MB per file). Files attached here are currently stored as a local browser preview until secure cloud storage upload is enabled.
       </div>
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))',
-          gap: 12,
-        }}
-      >
-        {[
-          { title: 'Identity & Address KYC', detail: 'PAN, Aadhaar, or Passport / Voter ID (submitted at lender portal)' },
-          { title: 'Income Proof', detail: 'Recent salary slips, Form 16, or audited ITR for business loans' },
-          { title: 'Banking Records', detail: 'Latest 6–12 months primary bank statement during verification' },
-          { title: 'Business / Property Docs', detail: 'Udyam / GST registration or property papers where applicable' },
-        ].map((item) => (
-          <div key={item.title} className="uf-card" style={{ display: 'grid', gap: 5, padding: '14px 16px' }}>
-            <strong style={{ fontSize: 13.5, color: 'var(--uf-navy)' }}>{item.title}</strong>
-            <span style={{ fontSize: 12.5, color: 'var(--uf-muted)', lineHeight: 1.45 }}>{item.detail}</span>
+      {uploadError && <ErrorState message={uploadError} />}
+      {uploadNotice && (
+        <div
+          style={{
+            padding: '10px 14px',
+            borderRadius: 10,
+            background: '#ecfdf5',
+            border: '1px solid #a7f3d0',
+            color: '#065f46',
+            fontSize: 13.5,
+            fontWeight: 500,
+          }}
+        >
+          {uploadNotice}
+        </div>
+      )}
+
+      {!activeApp ? (
+        <div className="uf-card" style={{ padding: '24px 20px', textAlign: 'center', color: 'var(--uf-muted)' }}>
+          No active applications yet. Start a loan application to upload your KYC and supporting documents.
+        </div>
+      ) : (
+        <>
+          <div className="uf-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, padding: '14px 16px' }}>
+            <div style={{ display: 'grid', gap: 4 }}>
+              <span style={{ fontSize: 12, color: 'var(--uf-muted)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
+                Selected Application
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <strong className="uf-tabular" style={{ color: 'var(--uf-navy)' }}>{activeApp.referenceCode}</strong>
+                <span style={{ fontSize: 13, color: 'var(--uf-muted)' }}>{activeApp.productTitle}</span>
+                <StatusBadge status={activeApp.status} />
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <span className="uf-tabular" style={{ fontSize: 13, fontWeight: 600, color: 'var(--uf-navy)' }}>
+                {uploadedCount} / {CUSTOMER_DOC_SLOTS.length} Uploaded
+              </span>
+              {apps.length > 1 && (
+                <select
+                  aria-label="Select application for document upload"
+                  className="form-select"
+                  style={{ width: 'auto', minWidth: 220 }}
+                  value={activeApp.id}
+                  onChange={(e) => setSelectedAppId(e.target.value)}
+                >
+                  {apps.map((app) => (
+                    <option key={app.id} value={app.id}>
+                      {app.referenceCode} — {app.productTitle}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
           </div>
-        ))}
-      </div>
 
-      <DataTable
-        columns={[
-          { key: 'ref', header: 'Application Ref', render: (a) => <strong className="uf-tabular">{a.referenceCode}</strong> },
-          { key: 'product', header: 'Product', render: (a) => a.productTitle },
-          { key: 'mode', header: 'Verification Flow', render: () => 'Lender-Managed Verification Checklist' },
-          { key: 'status', header: 'Status', render: (a) => <StatusBadge status={a.status} /> },
-        ]}
-        rows={apps}
-        rowKey={(a) => a.id}
-        emptyTitle="No active applications"
-        emptyDescription="Start an application to see lender-specific document readiness requirements."
-      />
+          <div style={{ display: 'grid', gap: 12 }}>
+            {CUSTOMER_DOC_SLOTS.map((slot) => {
+              const file = uploads[slot.key];
+              const inputId = `uf-doc-upload-${slot.key}`;
+              return (
+                <div
+                  key={slot.key}
+                  className="uf-card"
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 14,
+                    padding: '16px 18px',
+                  }}
+                >
+                  <div style={{ display: 'grid', gap: 4, minWidth: 220, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <strong style={{ fontSize: 14.5, color: 'var(--uf-navy)' }}>{slot.title}</strong>
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 600,
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          background: slot.required ? '#fef3c7' : '#f1f5f9',
+                          color: slot.required ? '#92400e' : '#475569',
+                        }}
+                      >
+                        {slot.required ? 'Required' : 'Optional'}
+                      </span>
+                      {file && (
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                            padding: '2px 8px',
+                            borderRadius: 999,
+                            background: '#dcfce7',
+                            color: '#166534',
+                          }}
+                        >
+                          <CheckCircle2 size={12} /> Uploaded
+                        </span>
+                      )}
+                    </div>
+                    <span style={{ fontSize: 12.5, color: 'var(--uf-muted)' }}>{slot.hint}</span>
+                    {file && (
+                      <div className="uf-tabular" style={{ fontSize: 12.5, color: '#0f172a', marginTop: 2 }}>
+                        <strong>{file.name}</strong> &bull; {formatFileSize(file.size)} &bull; Saved {formatIstDateTime(file.uploadedAt)}
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <input
+                      id={inputId}
+                      type="file"
+                      accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"
+                      style={{ display: 'none' }}
+                      onChange={(e) => handleFileChange(slot.key, slot.title, e)}
+                    />
+                    <label
+                      htmlFor={inputId}
+                      className={file ? 'btn btn-outline btn-sm' : 'btn btn-primary btn-sm'}
+                      style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, margin: 0 }}
+                    >
+                      <UploadCloud size={14} /> {file ? 'Replace' : 'Upload'}
+                    </label>
+                    {file && (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        style={{ color: '#b91c1c', borderColor: '#fecaca' }}
+                        onClick={() => handleRemove(slot.key, slot.title)}
+                      >
+                        <Trash2 size={14} /> Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <DataTable
+            columns={[
+              { key: 'ref', header: 'Application Ref', render: (a) => <strong className="uf-tabular">{a.referenceCode}</strong> },
+              { key: 'product', header: 'Product', render: (a) => a.productTitle },
+              { key: 'mode', header: 'Upload Mode', render: () => 'Direct Customer Upload' },
+              { key: 'status', header: 'Status', render: (a) => <StatusBadge status={a.status} /> },
+            ]}
+            rows={apps}
+            rowKey={(a) => a.id}
+            emptyTitle="No active applications"
+            emptyDescription="Start an application to upload your KYC and supporting documents."
+          />
+        </>
+      )}
     </div>
   );
 }

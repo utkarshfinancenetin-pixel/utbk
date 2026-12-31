@@ -310,13 +310,13 @@ export function CustomerDashboardPage() {
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <strong style={{ fontSize: 13.5, color: 'var(--uf-navy)' }}>Document Requirements</strong>
+                  <strong style={{ fontSize: 13.5, color: 'var(--uf-navy)' }}>Document Uploads</strong>
                   <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: '#EBF2F8', color: '#104D78', whiteSpace: 'nowrap' }}>
-                    Lender-Gated
+                    Upload Ready
                   </span>
                 </div>
                 <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--uf-muted)', lineHeight: 1.45 }}>
-                  KYC files stay routed to regulated lender portals during handoff.
+                  Upload PAN, Aadhaar, bank statements &amp; required KYC files securely.
                 </p>
               </div>
               <ChevronRight size={16} style={{ color: 'var(--uf-subtle)', marginTop: 2, flexShrink: 0 }} />

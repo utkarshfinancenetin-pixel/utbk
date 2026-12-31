@@ -14,10 +14,10 @@ export function PrismaNotificationsRepository(
       offset: number
     ): Promise<{ items: NotificationDto[]; unreadCount: number; total: number }> {
       const [total, unreadCount, rows] = await Promise.all([
-        prisma.notification.count({ where: { userId } }),
-        prisma.notification.count({ where: { userId, readAt: null } }),
+        prisma.notification.count({ where: { userId, channel: 'IN_APP' } }),
+        prisma.notification.count({ where: { userId, channel: 'IN_APP', readAt: null } }),
         prisma.notification.findMany({
-          where: { userId },
+          where: { userId, channel: 'IN_APP' },
           orderBy: { createdAt: 'desc' },
           take: limit,
           skip: offset,
