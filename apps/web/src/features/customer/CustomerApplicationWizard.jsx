@@ -367,6 +367,15 @@ export function CustomerApplicationWizardPage() {
   });
 
   useEffect(() => {
+    if (!app?.id || app.status !== 'DRAFT') return;
+    try {
+      window.localStorage.setItem(`uf_last_step_${app.id}`, String(stepNum));
+    } catch {
+      // ignore storage failure
+    }
+  }, [app?.id, app?.status, stepNum]);
+
+  useEffect(() => {
     if (!app) return;
     setLocalVersion(app.version);
     const merged = { ...stepPayloads };

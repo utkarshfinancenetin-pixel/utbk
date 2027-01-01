@@ -39,6 +39,18 @@ import {
 } from '../../api/baseApi';
 import { getApiErrorMessage } from '../../errors';
 
+function getResumeStep(app) {
+  try {
+    const saved = Number(window.localStorage.getItem(`uf_last_step_${app.id}`));
+    if (saved >= 1 && saved <= 6) return saved;
+  } catch {
+    // ignore storage failure
+  }
+  const serverStep = Number(app.currentStep);
+  if (serverStep >= 1 && serverStep <= 6) return serverStep;
+  return 1;
+}
+
 export function CustomerDashboardPage() {
   const { data: meData, refetch: refetchMe } = useGetMeQuery();
   const [updateMe, { isLoading: savingProfile }] = useUpdateMeMutation();
@@ -275,7 +287,7 @@ export function CustomerDashboardPage() {
                 const isDraft = app.status === 'DRAFT';
                 const needsDocs = app.status === 'DOCUMENTS_REQUIRED';
                 const targetUrl = isDraft
-                  ? `/customer/applications/${app.id}/edit/1`
+                  ? `/customer/applications/${app.id}/edit/${getResumeStep(app)}`
                   : needsDocs
                     ? `/customer/applications/${app.id}/edit/5`
                     : `/customer/applications/${app.id}/track`;
@@ -638,7 +650,7 @@ export function CustomerApplicationsListPage() {
         const isDraft = a.status === 'DRAFT';
         const needsDocs = a.status === 'DOCUMENTS_REQUIRED';
         const to = isDraft
-          ? `/customer/applications/${a.id}/edit/1`
+          ? `/customer/applications/${a.id}/edit/${getResumeStep(a)}`
           : needsDocs
             ? `/customer/applications/${a.id}/edit/5`
             : `/customer/applications/${a.id}/track`;
