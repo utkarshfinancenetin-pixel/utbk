@@ -2,7 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  ExternalLink,
   Eye,
+  FileCheck2,
   Lock,
   MessageSquarePlus,
   ShieldCheck,
@@ -32,6 +34,7 @@ import {
   useGetAdminSupportTicketsQuery,
   useRecordAdminLenderOutcomeMutation,
   useRequestAdminApplicationInfoMutation,
+  useReviewAdminDocumentMutation,
   useTransitionAdminApplicationMutation,
 } from '../../api/baseApi';
 import { getApiErrorMessage } from '../../errors';
@@ -242,6 +245,7 @@ export function AdminApplicationReviewPage() {
   const [requestInfo, { isLoading: requestingInfo }] = useRequestAdminApplicationInfoMutation();
   const [transitionStatus, { isLoading: transitioning }] = useTransitionAdminApplicationMutation();
   const [recordOutcome, { isLoading: recordingOutcome }] = useRecordAdminLenderOutcomeMutation();
+  const [reviewDoc, { isLoading: reviewingDoc }] = useReviewAdminDocumentMutation();
 
   const [tab, setTab] = useState('overview');
   const [noteVis, setNoteVis] = useState('INTERNAL_ONLY');
@@ -252,6 +256,7 @@ export function AdminApplicationReviewPage() {
   const [lenderOutcomeVal, setLenderOutcomeVal] = useState('APPROVED');
   const [evidenceRef, setEvidenceRef] = useState('');
   const [sanctionRupees, setSanctionRupees] = useState('');
+  const [docNotice, setDocNotice] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
   if (isLoading) return <LoadingSkeleton variant="detail" rows={5} />;
@@ -360,6 +365,7 @@ export function AdminApplicationReviewPage() {
                   <option value="INTAKE_REVIEW">Intake Review</option>
                   <option value="DOCUMENTS_REQUIRED">Documents / Info Required</option>
                   <option value="READY_FOR_AUTHORIZED_LENDER">Ready for Authorized Lender</option>
+                  <option value="SENT_TO_LENDER">Sent to Lender</option>
                   <option value="CLOSED">Closed</option>
                 </select>
               </FormField>
@@ -568,12 +574,118 @@ export function AdminApplicationReviewPage() {
       )}
 
       {tab === 'documents' && (
-        <div className="uf-card" style={{ display: 'grid', gap: 12 }}>
-          <h3 style={{ margin: 0, color: 'var(--uf-navy)' }}>Document Verification Checklist</h3>
+        <div className="uf-card" style={{ display: 'grid', gap: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <h3 style={{ margin: 0, color: 'var(--uf-navy)' }}>Uploaded Documents &amp; Verification</h3>
+            <span className="uf-tabular" style={{ fontSize: 12.5, color: 'var(--uf-muted)' }}>
+              {documents.length} document{documents.length === 1 ? '' : 's'} attached
+            </span>
+          </div>
+          {docNotice && (
+            <div style={{ padding: '10px 14px', borderRadius: 8, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', fontSize: 13 }}>
+              {docNotice}
+            </div>
+          )}
           {documents.length === 0 ? (
-            <EmptyState title="No document items recorded" description="Product document requirements generate on submission or lender verification." />
+            <EmptyState
+              title="No documents uploaded yet"
+              description="Documents uploaded by the customer in Step 5 or the Documents tab will appear here for review."
+            />
           ) : (
-            <DocumentChecklist items={documents} />
+            <div style={{ display: 'grid', gap: 10 }}>
+              {documents.map((d) => {
+                const canView = ['UPLOADED', 'AVAILABLE_FOR_REVIEW', 'VERIFIED', 'REJECTED'].includes(d.status);
+                const canReview = ['UPLOADED', 'AVAILABLE_FOR_REVIEW'].includes(d.status);
+                return (
+                  <div
+                    key={d.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 12,
+                      padding: '12px 14px',
+                      borderRadius: 10,
+                      border: '1px solid var(--uf-border)',
+                      background: '#fff',
+                    }}
+                  >
+                    <div style={{ display: 'grid', gap: 3, minWidth: 200, flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: 14, color: 'var(--uf-navy)' }}>
+                          {(d.requirementCode || d.documentCategory || 'DOCUMENT').replace(/_/g, ' ')}
+                        </strong>
+                        <StatusBadge status={d.status} />
+                      </div>
+                      <span className="uf-tabular" style={{ fontSize: 12.5, color: 'var(--uf-muted)' }}>
+                        {d.originalFilename || d.requirementCode} {d.mimeType ? `• ${d.mimeType}` : ''}
+                      </span>
+                      {d.rejectionReasonSafe && (
+                        <span style={{ fontSize: 12, color: '#b91c1c' }}>
+                          Remark: {d.rejectionReasonSafe}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      {canView && (
+                        <a
+                          href={`/api/v1/admin/documents/${d.id}/download`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn-outline btn-sm"
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 5, textDecoration: 'none' }}
+                        >
+                          <ExternalLink size={13} /> View
+                        </a>
+                      )}
+                      {canReview && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={reviewingDoc}
+                            className="btn btn-outline btn-sm"
+                            style={{ color: '#065f46', borderColor: '#a7f3d0' }}
+                            onClick={async () => {
+                              setDocNotice('');
+                              setErrorMsg('');
+                              try {
+                                await reviewDoc({ id: d.id, decision: 'VERIFIED', reasonSafe: 'Document verified' }).unwrap();
+                                setDocNotice(`${d.requirementCode} marked VERIFIED.`);
+                                await refetch();
+                              } catch (err) {
+                                setErrorMsg(getApiErrorMessage(err, 'Unable to verify document'));
+                              }
+                            }}
+                          >
+                            <FileCheck2 size={13} /> Verify
+                          </button>
+                          <button
+                            type="button"
+                            disabled={reviewingDoc}
+                            className="btn btn-outline btn-sm"
+                            style={{ color: '#b91c1c', borderColor: '#fecaca' }}
+                            onClick={async () => {
+                              setDocNotice('');
+                              setErrorMsg('');
+                              try {
+                                await reviewDoc({ id: d.id, decision: 'REJECTED', reasonSafe: 'Please re-upload a clearer copy.' }).unwrap();
+                                setDocNotice(`${d.requirementCode} marked REJECTED.`);
+                                await refetch();
+                              } catch (err) {
+                                setErrorMsg(getApiErrorMessage(err, 'Unable to reject document'));
+                              }
+                            }}
+                          >
+                            Reject
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
       )}
