@@ -293,12 +293,49 @@ export function PrismaApplicationsRepository(prisma: PrismaClient): ApplicationR
       const db = getPrismaExecutor(prisma, tx);
       const existing = await db.application.findUnique({ where: { id: input.applicationId } });
       if (!existing || existing.version !== input.expectedVersion) return null;
+
+      let assignedStaffId = existing.assignedStaffId ?? null;
+      if (!assignedStaffId) {
+        const availableProfiles = await db.staffProfile.findMany({
+          where: { isActive: true, availability: 'AVAILABLE' },
+          select: { userId: true },
+        });
+        if (availableProfiles.length > 0) {
+          const staffUsers = await db.user.findMany({
+            where: { id: { in: availableProfiles.map((p) => p.userId) } },
+            select: { id: true, role: true },
+          });
+          const nonAdminIds = staffUsers
+            .filter((u) => u.role !== 'SUPER_ADMIN' && u.role !== 'ADMIN')
+            .map((u) => u.id);
+          const candidateIds = nonAdminIds.length > 0 ? nonAdminIds : staffUsers.map((u) => u.id);
+          if (candidateIds.length > 0) {
+            const loadRows = await db.application.groupBy({
+              by: ['assignedStaffId'],
+              where: {
+                assignedStaffId: { in: candidateIds },
+                status: { notIn: ['CLOSED', 'WITHDRAWN', 'REJECTED'] },
+              },
+              _count: { _all: true },
+            });
+            const loadMap = new Map<string, number>();
+            for (const row of loadRows) {
+              if (row.assignedStaffId) loadMap.set(row.assignedStaffId, row._count._all);
+            }
+            assignedStaffId = [...candidateIds].sort(
+              (a, b) => (loadMap.get(a) ?? 0) - (loadMap.get(b) ?? 0)
+            )[0]!;
+          }
+        }
+      }
+
       const updated = await db.application.update({
         where: { id: input.applicationId },
         data: {
           isDraft: false,
           status: 'SUBMITTED',
           submittedAt: new Date(),
+          ...(assignedStaffId ? { assignedStaffId } : {}),
           data: {
             ...((existing.data as Record<string, unknown>) ?? {}),
             _submissionSnapshot: input.snapshot,
@@ -317,6 +354,31 @@ export function PrismaApplicationsRepository(prisma: PrismaClient): ApplicationR
           message: 'Application submitted successfully.',
         },
       });
+      if (assignedStaffId && !existing.assignedStaffId) {
+        await db.entityEvent.create({
+          data: {
+            entityType: 'APPLICATION',
+            entityId: input.applicationId,
+            eventKind: 'AUTO_ASSIGNED',
+            visibility: 'INTERNAL',
+            actorId: input.submittedByUserId,
+            message: `Auto-assigned to staff member (${assignedStaffId}).`,
+          },
+        });
+        await db.outboxEvent.create({
+          data: {
+            eventType: 'notification.requested.v1',
+            payload: {
+              userId: assignedStaffId,
+              channel: 'IN_APP',
+              templateKey: 'LEAD_ASSIGNED',
+              title: 'New Application Assigned',
+              body: `Application ${updated.ref} has been assigned to you for review.`,
+              referenceCode: updated.ref,
+            },
+          },
+        });
+      }
       return (await hydrateApps([updated], tx))[0]!;
     },
 

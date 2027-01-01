@@ -204,21 +204,59 @@ export function PrismaPaymentsReportingRepository(
           skip: filter.offset,
         }),
       ]);
-      const items: AdminCustomerItemDto[] = rows.map((u) => ({
-        id: u.id,
-        userId: u.id,
-        fullName: u.fullName,
-        mobileMasked: u.mobile ?? null,
-        emailMasked: u.email ?? null,
-        stateCode: u.stateCode,
-        city: u.city,
-        marketingOptIn: false,
-        preferredLanguage: u.language,
-        applicationsCount: 0,
-        leadsCount: 0,
-        ticketsCount: 0,
-        createdAt: u.createdAt.toISOString(),
-      })) as any;
+      const userIds = rows.map((u) => u.id);
+      const userEmails = rows.map((u) => u.email).filter((e): e is string => Boolean(e));
+      const userPhones = rows.map((u) => u.mobile).filter((p): p is string => Boolean(p));
+      const [appCounts, ticketCounts, matchingLeads] = userIds.length
+        ? await Promise.all([
+            prisma.application.groupBy({
+              by: ['userId'],
+              where: { userId: { in: userIds } },
+              _count: { _all: true },
+            }),
+            prisma.supportTicket.groupBy({
+              by: ['userId'],
+              where: { userId: { in: userIds } },
+              _count: { _all: true },
+            }),
+            userEmails.length || userPhones.length
+              ? prisma.lead.findMany({
+                  where: {
+                    OR: [
+                      ...(userEmails.length ? [{ email: { in: userEmails } }] : []),
+                      ...(userPhones.length ? [{ phone: { in: userPhones } }] : []),
+                    ],
+                  },
+                  select: { email: true, phone: true },
+                })
+              : Promise.resolve([]),
+          ])
+        : [[], [], []];
+      const appCountMap = new Map(appCounts.map((c) => [c.userId, c._count._all]));
+      const ticketCountMap = new Map(ticketCounts.map((c) => [c.userId, c._count._all]));
+
+      const items: AdminCustomerItemDto[] = rows.map((u) => {
+        const leadsCount = matchingLeads.filter(
+          (l) =>
+            (u.email && l.email && l.email.toLowerCase() === u.email.toLowerCase()) ||
+            (u.mobile && l.phone && l.phone === u.mobile)
+        ).length;
+        return {
+          id: u.id,
+          userId: u.id,
+          fullName: u.fullName,
+          mobileMasked: u.mobile ?? null,
+          emailMasked: u.email ?? null,
+          stateCode: u.stateCode,
+          city: u.city,
+          marketingOptIn: false,
+          preferredLanguage: u.language,
+          applicationsCount: appCountMap.get(u.id) ?? 0,
+          leadsCount,
+          ticketsCount: ticketCountMap.get(u.id) ?? 0,
+          createdAt: u.createdAt.toISOString(),
+        };
+      }) as any;
       return { items, total };
     },
 
