@@ -702,7 +702,7 @@ export function CustomerApplicationsListPage() {
           <option value="INTAKE_REVIEW">Intake Review</option>
           <option value="DOCUMENTS_REQUIRED">Action Required</option>
           <option value="SENT_TO_LENDER">Sent to Lender</option>
-          <option value="LENDER_CONFIRMED_APPROVED">Lender Confirmed Approved</option>
+          <option value="LENDER_CONFIRMED_APPROVED">Approved</option>
           <option value="WITHDRAWN">Withdrawn</option>
         </select>
       </FilterBar>

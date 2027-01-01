@@ -104,14 +104,14 @@ export function getCustomerApplicationStatusInfo(status: ApplicationStatus): Cus
       };
     case 'LENDER_CONFIRMED_APPROVED':
       return {
-        label: 'Lender Confirmed Approved',
+        label: 'Approved',
         explanation: 'Confirmed directly by the authorized lending partner. Review official KFS terms.',
         nextActionLabel: 'Review Lender Terms',
         nextActionOwner: 'CUSTOMER',
       };
     case 'LENDER_CONFIRMED_DECLINED':
       return {
-        label: 'Lender Confirmed Declined',
+        label: 'Rejected',
         explanation: 'The lending partner could not approve this request under current underwriting criteria.',
         nextActionLabel: 'Contact Support for Guidance',
         nextActionOwner: 'NONE',

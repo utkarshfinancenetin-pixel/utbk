@@ -1528,7 +1528,7 @@ export function CustomerApplicationTrackPage() {
         >
           <strong style={{ fontSize: 16 }}>Your loan application is approved!</strong>
           <span style={{ fontSize: 13.5 }}>
-            Reference {app.referenceCode} has been approved by Utkarsh Finance. Our team will reach out with the next steps.
+            Reference {app.referenceCode} has been approved by our manager. Our team will reach out with the next steps.
           </span>
         </div>
       )}

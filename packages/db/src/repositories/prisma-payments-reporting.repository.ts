@@ -62,7 +62,11 @@ export function PrismaPaymentsReportingRepository(
           eventKind: 'STATUS',
           visibility: 'CUSTOMER',
           actorId: input.recordedByUserId,
-          message: input.remarksSafe ?? (isApproved ? 'Loan Approved by Admin' : 'Loan Rejected by Admin'),
+          message:
+            input.remarksSafe ??
+            (isApproved
+              ? 'Loan application approved by our manager'
+              : 'Loan application rejected by our manager'),
           meta: {
             outcome: input.outcome,
             evidenceReference: input.evidenceReference,

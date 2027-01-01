@@ -181,8 +181,8 @@ export function AdminApplicationsPage() {
           <option value="DOCUMENTS_REQUIRED">Documents Required</option>
           <option value="READY_FOR_AUTHORIZED_LENDER">Ready for Lender</option>
           <option value="SENT_TO_LENDER">Sent to Lender</option>
-          <option value="LENDER_CONFIRMED_APPROVED">Lender Confirmed Approved</option>
-          <option value="LENDER_CONFIRMED_DECLINED">Lender Confirmed Declined</option>
+          <option value="LENDER_CONFIRMED_APPROVED">Approved</option>
+          <option value="LENDER_CONFIRMED_DECLINED">Rejected</option>
           <option value="CLOSED">Closed</option>
         </select>
         <select
