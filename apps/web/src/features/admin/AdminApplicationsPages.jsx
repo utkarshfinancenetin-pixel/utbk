@@ -254,6 +254,7 @@ export function AdminApplicationReviewPage() {
   const [unifiedAction, setUnifiedAction] = useState('INTAKE_REVIEW');
   const [actionRemark, setActionRemark] = useState('');
   const [sanctionRupees, setSanctionRupees] = useState('');
+  const [selectedReuploadDocIds, setSelectedReuploadDocIds] = useState([]);
   const [actionSuccess, setActionSuccess] = useState('');
   const [docNotice, setDocNotice] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -323,11 +324,27 @@ export function AdminApplicationReviewPage() {
           expectedVersion: app.version,
         }).unwrap();
         if (unifiedAction === 'DOCUMENTS_REQUIRED') {
+          if (selectedReuploadDocIds.length > 0) {
+            for (const docId of selectedReuploadDocIds) {
+              await reviewDoc({
+                id: docId,
+                decision: 'REJECTED',
+                reasonSafe: remark,
+              }).unwrap().catch(() => {});
+            }
+          }
+          const pickedLabels = documents
+            .filter((d) => selectedReuploadDocIds.includes(d.id))
+            .map((d) => (d.requirementCode || d.documentCategory || '').replace(/_/g, ' '));
+          const customerMsg = pickedLabels.length
+            ? `Please re-upload: ${pickedLabels.join(', ')}. ${remark}`
+            : remark;
           await requestInfo({
             id: app.id,
             requestType: 'DOCUMENT_REUPLOAD',
-            messageToCustomer: remark,
+            messageToCustomer: customerMsg,
           }).unwrap().catch(() => {});
+          setSelectedReuploadDocIds([]);
         }
         setActionSuccess(`Application status updated to ${unifiedAction.replace(/_/g, ' ')}.`);
       }
@@ -422,6 +439,55 @@ export function AdminApplicationReviewPage() {
                   <option value="CLOSED">Close Application</option>
                 </select>
               </FormField>
+
+              {unifiedAction === 'DOCUMENTS_REQUIRED' && documents.length > 0 && (
+                <div
+                  style={{
+                    display: 'grid',
+                    gap: 8,
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    border: '1px solid #fed7aa',
+                    background: '#fff7ed',
+                  }}
+                >
+                  <strong style={{ fontSize: 12.5, color: '#9a3412' }}>
+                    Select which document(s) customer needs to re-upload:
+                  </strong>
+                  <div style={{ display: 'grid', gap: 6 }}>
+                    {documents.map((d) => {
+                      const checked = selectedReuploadDocIds.includes(d.id);
+                      const label = (d.requirementCode || d.documentCategory || 'DOCUMENT').replace(/_/g, ' ');
+                      return (
+                        <label
+                          key={d.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            fontSize: 13,
+                            color: '#0f172a',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedReuploadDocIds((prev) => [...prev, d.id]);
+                              } else {
+                                setSelectedReuploadDocIds((prev) => prev.filter((id) => id !== d.id));
+                              }
+                            }}
+                          />
+                          <span><strong>{label}</strong> ({d.status})</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <FormField
                 id="admActionRemark"
