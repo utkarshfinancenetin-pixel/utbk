@@ -505,18 +505,21 @@ export function CustomerApplicationWizardPage() {
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [selectedState, citiesRes?.data?.cities]);
 
-  const completedStepKeys = useMemo(() => {
-    const set = new Set((app?.steps ?? []).filter((s) => s.isComplete).map((s) => s.stepKey));
+  const allRequiredDocsUploaded = useMemo(() => {
     const requiredDocKeys = ['PAN_CARD', 'AADHAAR_CARD', 'BANK_STATEMENT'];
-    const allRequiredUploaded = requiredDocKeys.every((k) => {
+    return requiredDocKeys.every((k) => {
       const d = docByCode.get(k);
       return d && ['UPLOADED', 'VERIFIED', 'AVAILABLE_FOR_REVIEW'].includes(d.status);
     });
-    if (allRequiredUploaded) {
+  }, [docByCode]);
+
+  const completedStepKeys = useMemo(() => {
+    const set = new Set((app?.steps ?? []).filter((s) => s.isComplete).map((s) => s.stepKey));
+    if (allRequiredDocsUploaded) {
       set.add('documents_verification');
     }
     return set;
-  }, [app?.steps, docByCode]);
+  }, [app?.steps, allRequiredDocsUploaded]);
 
   if (isLoading) return <LoadingSkeleton variant="detail" rows={5} />;
   if (isError || !app) {
@@ -626,6 +629,10 @@ export function CustomerApplicationWizardPage() {
       return;
     }
     if (stepNum === 5) {
+      if (!allRequiredDocsUploaded) {
+        setSaveError('Please upload all 3 required documents (PAN Card, Aadhaar Card, and Bank Statement) before continuing.');
+        return;
+      }
       if (goNext) {
         navigate(`/customer/applications/${app.id}/edit/6`);
       }
@@ -667,6 +674,11 @@ export function CustomerApplicationWizardPage() {
     e.preventDefault();
     if (isSubmitted) return;
     setSaveError('');
+    if (!allRequiredDocsUploaded) {
+      setSaveError('Please upload all 3 required documents (PAN Card, Aadhaar Card, and Bank Statement) on Step 5 before submitting.');
+      navigate(`/customer/applications/${app.id}/edit/5`);
+      return;
+    }
     const errs = validateCurrentStep(6);
     if (Object.keys(errs).length > 0) {
       setSaveError('Please accept the required declaration & consent before submitting.');
@@ -1427,9 +1439,14 @@ export function CustomerApplicationWizardPage() {
               </div>
               <button
                 type="button"
-                disabled={saving}
+                disabled={saving || (stepNum === 5 && !isSubmitted && !allRequiredDocsUploaded)}
                 onClick={() => void handleSaveStep(true)}
                 className="btn btn-secondary"
+                title={
+                  stepNum === 5 && !isSubmitted && !allRequiredDocsUploaded
+                    ? 'Upload PAN Card, Aadhaar Card, and Bank Statement to continue'
+                    : undefined
+                }
               >
                 <CheckCircle2 size={15} /> {isSubmitted || stepNum === 5 ? 'Next Step' : 'Save & Continue'}
               </button>
