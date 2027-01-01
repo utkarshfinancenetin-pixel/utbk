@@ -21,8 +21,12 @@ import {
   Eye,
   FileCheck2,
   LifeBuoy,
+  Mail,
   MapPin,
+  Phone,
   ShieldCheck,
+  UserCheck,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import { formatInrFromPaise, formatIstDateTime } from '@utkarsh/contracts';
@@ -529,31 +533,110 @@ export function AdminCustomersPage() {
       header: 'Customer',
       sortable: true,
       sortValue: (c) => c.fullName,
-      render: (c) => <strong>{c.fullName}</strong>,
+      render: (c) => {
+        const initials = String(c.fullName || 'U')
+          .trim()
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((p) => p[0]?.toUpperCase() || '')
+          .join('');
+        return (
+          <Link
+            to={`/admin/customers/${c.id}`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 10,
+              textDecoration: 'none',
+              color: 'var(--uf-navy)',
+            }}
+          >
+            <span
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 999,
+                background: 'var(--uf-blue-tint, #e8f1fb)',
+                color: 'var(--uf-navy)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 12,
+                fontWeight: 700,
+                flexShrink: 0,
+              }}
+            >
+              {initials}
+            </span>
+            <strong style={{ color: 'var(--uf-blue, #104d78)' }}>{c.fullName}</strong>
+          </Link>
+        );
+      },
     },
     {
       key: 'contact',
       header: 'Contact',
       render: (c) => (
-        <span className="uf-tabular">
-          {c.mobileMasked} {c.emailMasked ? `• ${c.emailMasked}` : ''}
-        </span>
+        <div className="uf-tabular" style={{ display: 'grid', gap: 3, fontSize: 13 }}>
+          {c.mobileMasked && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#0f172a' }}>
+              <Phone size={13} style={{ color: 'var(--uf-muted)' }} /> {c.mobileMasked}
+            </span>
+          )}
+          {c.emailMasked && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--uf-muted)' }}>
+              <Mail size={13} style={{ color: 'var(--uf-muted)' }} /> {c.emailMasked}
+            </span>
+          )}
+          {!c.mobileMasked && !c.emailMasked && <span style={{ color: 'var(--uf-muted)' }}>—</span>}
+        </div>
       ),
     },
     {
-      key: 'prefs',
-      header: 'Language / Marketing',
-      render: (c) => (
-        <span style={{ fontSize: 13 }}>
-          {c.preferredLanguage} &bull; {c.marketingOptIn ? 'Opted-In' : 'Opted-Out'}
-        </span>
-      ),
+      key: 'staff',
+      header: 'Assigned Staff',
+      render: (c) =>
+        c.assignedStaffName ? (
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '3px 9px',
+              borderRadius: 999,
+              background: '#ecfdf5',
+              color: '#065f46',
+              fontSize: 12.5,
+              fontWeight: 600,
+            }}
+          >
+            <UserCheck size={13} /> {c.assignedStaffName}
+          </span>
+        ) : (
+          <Link
+            to="/admin/allocations"
+            className="btn btn-outline btn-sm"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '3px 9px',
+              fontSize: 12,
+              color: '#9a3412',
+              borderColor: '#fed7aa',
+              background: '#fff7ed',
+              textDecoration: 'none',
+            }}
+          >
+            <UserPlus size={12} /> Assign Staff
+          </Link>
+        ),
     },
     {
       key: 'counts',
       header: 'Apps / Leads / Tickets',
       render: (c) => (
-        <span className="uf-tabular">
+        <span className="uf-tabular" style={{ fontWeight: 600, color: 'var(--uf-navy)' }}>
           {c.applicationsCount} / {c.leadsCount} / {c.ticketsCount}
         </span>
       ),

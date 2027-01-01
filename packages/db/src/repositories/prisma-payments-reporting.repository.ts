@@ -211,7 +211,7 @@ export function PrismaPaymentsReportingRepository(
       const userIds = rows.map((u) => u.id);
       const userEmails = rows.map((u) => u.email).filter((e): e is string => Boolean(e));
       const userPhones = rows.map((u) => u.mobile).filter((p): p is string => Boolean(p));
-      const [appCounts, ticketCounts, matchingLeads] = userIds.length
+      const [appCounts, ticketCounts, matchingLeads, assignedApps] = userIds.length
         ? await Promise.all([
             prisma.application.groupBy({
               by: ['userId'],
@@ -234,8 +234,32 @@ export function PrismaPaymentsReportingRepository(
                   select: { email: true, phone: true },
                 })
               : Promise.resolve([]),
+            prisma.application.findMany({
+              where: { userId: { in: userIds }, assignedStaffId: { not: null } },
+              orderBy: { createdAt: 'desc' },
+              select: { userId: true, assignedStaffId: true },
+            }),
           ])
-        : [[], [], []];
+        : [[], [], [], []];
+      const staffIds = Array.from(
+        new Set(assignedApps.map((a) => a.assignedStaffId).filter((id): id is string => Boolean(id)))
+      );
+      const staffUsers = staffIds.length
+        ? await prisma.user.findMany({
+            where: { id: { in: staffIds } },
+            select: { id: true, fullName: true },
+          })
+        : [];
+      const staffNameMap = new Map(staffUsers.map((s) => [s.id, s.fullName]));
+      const customerStaffMap = new Map<string, { id: string; name: string }>();
+      for (const a of assignedApps) {
+        if (a.assignedStaffId && !customerStaffMap.has(a.userId)) {
+          customerStaffMap.set(a.userId, {
+            id: a.assignedStaffId,
+            name: staffNameMap.get(a.assignedStaffId) ?? 'Assigned Staff',
+          });
+        }
+      }
       const appCountMap = new Map(appCounts.map((c) => [c.userId, c._count._all]));
       const ticketCountMap = new Map(ticketCounts.map((c) => [c.userId, c._count._all]));
 
@@ -245,6 +269,7 @@ export function PrismaPaymentsReportingRepository(
             (u.email && l.email && l.email.toLowerCase() === u.email.toLowerCase()) ||
             (u.mobile && l.phone && l.phone === u.mobile)
         ).length;
+        const staff = customerStaffMap.get(u.id) ?? null;
         return {
           id: u.id,
           userId: u.id,
@@ -258,6 +283,8 @@ export function PrismaPaymentsReportingRepository(
           applicationsCount: appCountMap.get(u.id) ?? 0,
           leadsCount,
           ticketsCount: ticketCountMap.get(u.id) ?? 0,
+          assignedStaffId: staff?.id ?? null,
+          assignedStaffName: staff?.name ?? null,
           createdAt: u.createdAt.toISOString(),
         };
       }) as any;
