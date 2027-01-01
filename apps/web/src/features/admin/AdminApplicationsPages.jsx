@@ -251,11 +251,10 @@ export function AdminApplicationReviewPage() {
   const [noteVis, setNoteVis] = useState('INTERNAL_ONLY');
   const [noteBody, setNoteBody] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
-  const [nextStatus, setNextStatus] = useState('INTAKE_REVIEW');
-  const [transReason, setTransReason] = useState('');
-  const [lenderOutcomeVal, setLenderOutcomeVal] = useState('APPROVED');
-  const [evidenceRef, setEvidenceRef] = useState('');
+  const [unifiedAction, setUnifiedAction] = useState('INTAKE_REVIEW');
+  const [actionRemark, setActionRemark] = useState('');
   const [sanctionRupees, setSanctionRupees] = useState('');
+  const [actionSuccess, setActionSuccess] = useState('');
   const [docNotice, setDocNotice] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -291,19 +290,52 @@ export function AdminApplicationReviewPage() {
     }
   };
 
-  const handleTransition = async (e) => {
+  const handleUnifiedAction = async (e) => {
     e.preventDefault();
     setErrorMsg('');
+    setActionSuccess('');
+    const remark = actionRemark.trim();
+    if (remark.length < 3) {
+      setErrorMsg('Please enter a brief remark / reason (minimum 3 characters).');
+      return;
+    }
     try {
-      await transitionStatus({
-        id: app.id,
-        toStatus: nextStatus,
-        reason: transReason,
-        expectedVersion: app.version,
-      }).unwrap();
-      setTransReason('');
+      if (unifiedAction === 'APPROVED' || unifiedAction === 'DECLINED') {
+        await recordOutcome({
+          id: app.id,
+          outcome: unifiedAction,
+          evidenceReference: remark,
+          sanctionAmountPaise:
+            unifiedAction === 'APPROVED' && sanctionRupees
+              ? Math.round(Number(sanctionRupees) * 100)
+              : null,
+        }).unwrap();
+        setActionSuccess(
+          unifiedAction === 'APPROVED'
+            ? 'Application marked APPROVED. Customer has been notified.'
+            : 'Application marked REJECTED. Customer has been notified.'
+        );
+      } else {
+        await transitionStatus({
+          id: app.id,
+          toStatus: unifiedAction,
+          reason: remark,
+          expectedVersion: app.version,
+        }).unwrap();
+        if (unifiedAction === 'DOCUMENTS_REQUIRED') {
+          await requestInfo({
+            id: app.id,
+            requestType: 'DOCUMENT_REUPLOAD',
+            messageToCustomer: remark,
+          }).unwrap().catch(() => {});
+        }
+        setActionSuccess(`Application status updated to ${unifiedAction.replace(/_/g, ' ')}.`);
+      }
+      setActionRemark('');
+      setSanctionRupees('');
+      await refetch();
     } catch (err) {
-      setErrorMsg(getApiErrorMessage(err, 'Transition failed'));
+      setErrorMsg(getApiErrorMessage(err, 'Unable to update application status'));
     }
   };
 
@@ -357,94 +389,107 @@ export function AdminApplicationReviewPage() {
       {tab === 'overview' && (
         <div className="uf-two-col">
           <div className="uf-card" style={{ display: 'grid', gap: 16 }}>
-            <h3 style={{ margin: 0, color: 'var(--uf-navy)' }}>Operational Workflow Actions</h3>
+            <h3 style={{ margin: 0, color: 'var(--uf-navy)' }}>Application Action &amp; Decision</h3>
 
-            <form onSubmit={handleTransition} style={{ borderBottom: '1px solid var(--uf-border)', paddingBottom: 14, display: 'grid', gap: 8 }}>
-              <FormField id="admNextSt" label="Update Review Stage">
-                <select id="admNextSt" className="form-select" value={nextStatus} onChange={(e) => setNextStatus(e.target.value)}>
-                  <option value="INTAKE_REVIEW">Intake Review</option>
-                  <option value="DOCUMENTS_REQUIRED">Documents / Info Required</option>
-                  <option value="READY_FOR_AUTHORIZED_LENDER">Ready for Authorized Lender</option>
-                  <option value="SENT_TO_LENDER">Sent to Lender</option>
-                  <option value="CLOSED">Closed</option>
-                </select>
-              </FormField>
-              <input className="form-input" placeholder="Audit reason..." value={transReason} onChange={(e) => setTransReason(e.target.value)} required minLength={3} />
-              <button type="submit" disabled={transitioning} className="btn btn-primary btn-sm">
-                Update Stage
-              </button>
-            </form>
-
-            <form onSubmit={handleInfoRequest} style={{ borderBottom: '1px solid var(--uf-border)', paddingBottom: 14, display: 'grid', gap: 8 }}>
-              <FormField id="admInfoReq" label="Request Missing Information (Customer-Safe)">
-                <textarea id="admInfoReq" rows={2} className="form-textarea" value={infoMsg} onChange={(e) => setInfoMsg(e.target.value)} required minLength={5} placeholder="Specify what information the customer needs to provide..." />
-              </FormField>
-              <button type="submit" disabled={requestingInfo} className="btn btn-secondary btn-sm">
-                Request Information
-              </button>
-            </form>
+            {actionSuccess && (
+              <div style={{ padding: '10px 14px', borderRadius: 8, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', fontSize: 13 }}>
+                {actionSuccess}
+              </div>
+            )}
 
             <form
-              style={{ display: 'grid', gap: 10, padding: 12, borderRadius: 10, border: '1px solid var(--uf-border)', background: 'var(--uf-surface-subtle)' }}
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setErrorMsg('');
-                try {
-                  await recordOutcome({
-                    id: app.id,
-                    outcome: lenderOutcomeVal,
-                    evidenceReference: evidenceRef,
-                    sanctionAmountPaise: sanctionRupees ? Math.round(Number(sanctionRupees) * 100) : null,
-                  }).unwrap();
-                  setEvidenceRef('');
-                  setSanctionRupees('');
-                } catch (err) {
-                  setErrorMsg(getApiErrorMessage(err, 'Unable to record loan decision'));
-                }
+              onSubmit={handleUnifiedAction}
+              style={{
+                display: 'grid',
+                gap: 12,
+                padding: 14,
+                borderRadius: 10,
+                border: '1px solid var(--uf-border)',
+                background: 'var(--uf-surface-subtle)',
               }}
             >
-              <FormField label="Admin Direct Loan Decision (Approve / Reject)">
-                <select className="form-select" value={lenderOutcomeVal} onChange={(e) => setLenderOutcomeVal(e.target.value)}>
-                  <option value="APPROVED">Approve Loan</option>
-                  <option value="DECLINED">Reject / Decline Loan</option>
-                  <option value="OTHER">Other Decision</option>
+              <FormField id="admUnifiedAction" label="Select Action / Status" required>
+                <select
+                  id="admUnifiedAction"
+                  className="form-select"
+                  value={unifiedAction}
+                  onChange={(e) => setUnifiedAction(e.target.value)}
+                >
+                  <option value="INTAKE_REVIEW">Move to Under Review</option>
+                  <option value="DOCUMENTS_REQUIRED">Request Documents / Re-upload</option>
+                  <option value="APPROVED">Approve Loan Application</option>
+                  <option value="DECLINED">Reject Loan Application</option>
+                  <option value="CLOSED">Close Application</option>
                 </select>
               </FormField>
-              <input
-                className="form-input"
+
+              <FormField
+                id="admActionRemark"
+                label={unifiedAction === 'DOCUMENTS_REQUIRED' ? 'Message to Customer (Which document is needed)' : 'Remark / Audit Reason'}
                 required
-                minLength={4}
-                placeholder="Decision reference / approval remark (e.g. UF-APPR-2026-001)"
-                value={evidenceRef}
-                onChange={(e) => setEvidenceRef(e.target.value)}
-              />
-              {lenderOutcomeVal === 'APPROVED' && (
-                <input
-                  className="form-input uf-tabular"
-                  type="number"
-                  min={1}
-                  placeholder="Approved Amount in INR (optional)"
-                  value={sanctionRupees}
-                  onChange={(e) => setSanctionRupees(e.target.value)}
+              >
+                <textarea
+                  id="admActionRemark"
+                  rows={2}
+                  className="form-textarea"
+                  placeholder={
+                    unifiedAction === 'DOCUMENTS_REQUIRED'
+                      ? 'e.g. PAN Card photo is blur, please upload a clear copy.'
+                      : unifiedAction === 'APPROVED'
+                        ? 'e.g. Approved after document verification.'
+                        : 'Enter remark or reason...'
+                  }
+                  value={actionRemark}
+                  onChange={(e) => setActionRemark(e.target.value)}
+                  required
+                  minLength={3}
                 />
+              </FormField>
+
+              {unifiedAction === 'APPROVED' && (
+                <FormField id="admApprovedAmt" label="Approved Amount in INR (Optional)">
+                  <input
+                    id="admApprovedAmt"
+                    className="form-input uf-tabular"
+                    type="number"
+                    min={1}
+                    placeholder="e.g. 500000"
+                    value={sanctionRupees}
+                    onChange={(e) => setSanctionRupees(e.target.value)}
+                  />
+                </FormField>
               )}
+
               <button
                 type="submit"
-                disabled={recordingOutcome}
+                disabled={transitioning || recordingOutcome}
                 className="btn btn-sm"
                 style={{
-                  background: lenderOutcomeVal === 'APPROVED' ? '#065f46' : lenderOutcomeVal === 'DECLINED' ? '#991b1b' : '#102d4d',
+                  background:
+                    unifiedAction === 'APPROVED'
+                      ? '#065f46'
+                      : unifiedAction === 'DECLINED'
+                        ? '#991b1b'
+                        : unifiedAction === 'DOCUMENTS_REQUIRED'
+                          ? '#c2410c'
+                          : '#102d4d',
                   color: '#ffffff',
                   border: 'none',
+                  padding: '9px 14px',
+                  fontWeight: 600,
                 }}
               >
-                {recordingOutcome
-                  ? 'Saving Decision...'
-                  : lenderOutcomeVal === 'APPROVED'
+                {transitioning || recordingOutcome
+                  ? 'Updating...'
+                  : unifiedAction === 'APPROVED'
                     ? 'Approve Loan Application'
-                    : lenderOutcomeVal === 'DECLINED'
+                    : unifiedAction === 'DECLINED'
                       ? 'Reject Loan Application'
-                      : 'Record Decision'}
+                      : unifiedAction === 'DOCUMENTS_REQUIRED'
+                        ? 'Request Documents from Customer'
+                        : unifiedAction === 'CLOSED'
+                          ? 'Close Application'
+                          : 'Move to Under Review'}
               </button>
             </form>
           </div>
@@ -537,37 +582,45 @@ export function AdminApplicationReviewPage() {
             <EmptyState title="No saved steps yet" />
           ) : (
             <div style={{ display: 'grid', gap: 12 }}>
-              {steps.map((s) => {
-                const entries = Object.entries(s.payload || {});
-                return (
-                  <div
-                    key={s.id}
-                    style={{
-                      padding: 14,
-                      borderRadius: 10,
-                      border: '1px solid var(--uf-border)',
-                      background: 'var(--uf-bg)',
-                      display: 'grid',
-                      gap: 10,
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <strong style={{ fontSize: 14, color: 'var(--uf-navy)' }}>
-                        {s.stepKey.replace(/_/g, ' ').toUpperCase()}
-                      </strong>
-                      <StatusBadge status={s.isComplete ? 'VERIFIED' : 'PENDING'} label={s.isComplete ? 'Completed' : 'In Progress'} />
+              {steps
+                .filter((s) => !['submissionSnapshot', 'submission_snapshot'].includes(s.stepKey))
+                .map((s) => {
+                  const entries = Object.entries(s.payload || {});
+                  return (
+                    <div
+                      key={s.id}
+                      style={{
+                        padding: 14,
+                        borderRadius: 10,
+                        border: '1px solid var(--uf-border)',
+                        background: 'var(--uf-bg)',
+                        display: 'grid',
+                        gap: 10,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <strong style={{ fontSize: 14, color: 'var(--uf-navy)' }}>
+                          {s.stepKey.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').trim().toUpperCase()}
+                        </strong>
+                        <StatusBadge status={s.isComplete ? 'VERIFIED' : 'PENDING'} label={s.isComplete ? 'Completed' : 'In Progress'} />
+                      </div>
+                      <div className="grid md-grid-3 gap-3" style={{ fontSize: 13 }}>
+                        {entries.map(([k, v]) => (
+                          <div key={k}>
+                            <div style={{ fontSize: 11.5, color: 'var(--uf-muted)' }}>{k}</div>
+                            <strong style={{ wordBreak: 'break-word' }}>
+                              {v === null || v === undefined || v === ''
+                                ? '—'
+                                : typeof v === 'object'
+                                  ? JSON.stringify(v)
+                                  : String(v)}
+                            </strong>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                    <div className="grid md-grid-3 gap-3" style={{ fontSize: 13 }}>
-                      {entries.map(([k, v]) => (
-                        <div key={k}>
-                          <div style={{ fontSize: 11.5, color: 'var(--uf-muted)' }}>{k}</div>
-                          <strong style={{ wordBreak: 'break-word' }}>{String(v ?? '—')}</strong>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
             </div>
           )}
         </div>
@@ -666,11 +719,20 @@ export function AdminApplicationReviewPage() {
                             className="btn btn-outline btn-sm"
                             style={{ color: '#b91c1c', borderColor: '#fecaca' }}
                             onClick={async () => {
+                              const reason = window.prompt(
+                                `Why is ${d.requirementCode} rejected? (Customer will see this message and re-upload)`,
+                                'Blur or unclear copy — please upload a new clear document.'
+                              );
+                              if (reason === null) return;
                               setDocNotice('');
                               setErrorMsg('');
                               try {
-                                await reviewDoc({ id: d.id, decision: 'REJECTED', reasonSafe: 'Please re-upload a clearer copy.' }).unwrap();
-                                setDocNotice(`${d.requirementCode} marked REJECTED.`);
+                                await reviewDoc({
+                                  id: d.id,
+                                  decision: 'REJECTED',
+                                  reasonSafe: reason.trim() || 'Please re-upload a clearer copy.',
+                                }).unwrap();
+                                setDocNotice(`${d.requirementCode} marked FAILED/REJECTED. Customer prompted to re-upload.`);
                                 await refetch();
                               } catch (err) {
                                 setErrorMsg(getApiErrorMessage(err, 'Unable to reject document'));

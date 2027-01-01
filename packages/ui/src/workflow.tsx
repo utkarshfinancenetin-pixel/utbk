@@ -85,37 +85,51 @@ export function FormStepper({
   );
 }
 
-const APPLICATION_TRACKER_STAGES = [
-  'Draft',
-  'Submitted',
-  'Under Review',
-  'Lender Handoff',
-  'Lender Decision',
-];
-
 function resolveTrackerStage(status: string): number {
   if (status === 'DRAFT') return 0;
   if (status === 'SUBMITTED') return 1;
-  if (['INTAKE_REVIEW', 'DOCUMENTS_REQUIRED', 'READY_FOR_AUTHORIZED_LENDER'].includes(status)) return 2;
-  if (['SENT_TO_LENDER', 'UNDER_LENDER_REVIEW'].includes(status)) return 3;
   if (
     [
+      'INTAKE_REVIEW',
+      'DOCUMENTS_REQUIRED',
+      'READY_FOR_AUTHORIZED_LENDER',
+      'SENT_TO_LENDER',
+      'UNDER_LENDER_REVIEW',
+    ].includes(status)
+  ) {
+    return 2;
+  }
+  if (
+    [
+      'APPROVED',
+      'REJECTED',
+      'CLOSED',
       'LENDER_DECISION_RECORDED',
       'LENDER_CONFIRMED_APPROVED',
       'LENDER_CONFIRMED_DECLINED',
       'LENDER_CONFIRMED_OTHER',
     ].includes(status)
   ) {
-    return 4;
+    return 3;
   }
   return 1;
 }
 
+function resolveDecisionLabel(status: string): string {
+  if (status === 'APPROVED' || status === 'LENDER_CONFIRMED_APPROVED') return 'Approved';
+  if (status === 'REJECTED' || status === 'LENDER_CONFIRMED_DECLINED') return 'Rejected';
+  if (status === 'CLOSED') return 'Closed';
+  return 'Decision';
+}
+
 export function ApplicationStatusTracker({ status }: { status: string }) {
   const activeStage = resolveTrackerStage(status);
+  const stages = ['Draft', 'Submitted', 'Under Review', resolveDecisionLabel(status)];
   return (
     <div className="uf-tracker-grid" role="list" aria-label="Application lifecycle stages">
-      {APPLICATION_TRACKER_STAGES.map((label, idx) => {
+      {stages.map((label, idx) => {
+        const isFinalApproved = idx === 3 && (status === 'APPROVED' || status === 'LENDER_CONFIRMED_APPROVED');
+        const isFinalRejected = idx === 3 && (status === 'REJECTED' || status === 'LENDER_CONFIRMED_DECLINED');
         const cls = idx < activeStage ? 'completed' : idx === activeStage ? 'current' : '';
         return (
           <div key={label} role="listitem" className={`uf-tracker-step ${cls}`}>
@@ -123,12 +137,15 @@ export function ApplicationStatusTracker({ status }: { status: string }) {
               size={14}
               style={{
                 flexShrink: 0,
-                color:
-                  idx === activeStage
-                    ? 'var(--uf-orange)'
-                    : idx < activeStage
-                      ? 'var(--uf-navy)'
-                      : 'var(--uf-subtle)',
+                color: isFinalApproved
+                  ? '#059669'
+                  : isFinalRejected
+                    ? '#dc2626'
+                    : idx === activeStage
+                      ? 'var(--uf-orange)'
+                      : idx < activeStage
+                        ? 'var(--uf-navy)'
+                        : 'var(--uf-subtle)',
               }}
             />
             <span>{label}</span>

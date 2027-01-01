@@ -496,10 +496,18 @@ export function CustomerApplicationWizardPage() {
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [selectedState, citiesRes?.data?.cities]);
 
-  const completedStepKeys = useMemo(
-    () => new Set((app?.steps ?? []).filter((s) => s.isComplete).map((s) => s.stepKey)),
-    [app?.steps]
-  );
+  const completedStepKeys = useMemo(() => {
+    const set = new Set((app?.steps ?? []).filter((s) => s.isComplete).map((s) => s.stepKey));
+    const requiredDocKeys = ['PAN_CARD', 'AADHAAR_CARD', 'BANK_STATEMENT'];
+    const allRequiredUploaded = requiredDocKeys.every((k) => {
+      const d = docByCode.get(k);
+      return d && ['UPLOADED', 'VERIFIED', 'AVAILABLE_FOR_REVIEW'].includes(d.status);
+    });
+    if (allRequiredUploaded) {
+      set.add('documents_verification');
+    }
+    return set;
+  }, [app?.steps, docByCode]);
 
   if (isLoading) return <LoadingSkeleton variant="detail" rows={5} />;
   if (isError || !app) {
@@ -1479,6 +1487,73 @@ export function CustomerApplicationTrackPage() {
         </div>
         <ApplicationStatusTracker status={app.status} />
       </div>
+
+      {['APPROVED', 'LENDER_CONFIRMED_APPROVED'].includes(app.status) && (
+        <div
+          className="uf-card uf-no-print"
+          style={{
+            background: '#ecfdf5',
+            border: '1px solid #a7f3d0',
+            borderLeft: '4px solid #059669',
+            color: '#065f46',
+            display: 'grid',
+            gap: 4,
+          }}
+        >
+          <strong style={{ fontSize: 16 }}>Your loan application is approved!</strong>
+          <span style={{ fontSize: 13.5 }}>
+            Reference {app.referenceCode} has been approved by Utkarsh Finance. Our team will reach out with the next steps.
+          </span>
+        </div>
+      )}
+
+      {['REJECTED', 'LENDER_CONFIRMED_DECLINED'].includes(app.status) && (
+        <div
+          className="uf-card uf-no-print"
+          style={{
+            background: '#fef2f2',
+            border: '1px solid #fecaca',
+            borderLeft: '4px solid #dc2626',
+            color: '#991b1b',
+            display: 'grid',
+            gap: 4,
+          }}
+        >
+          <strong style={{ fontSize: 16 }}>Your loan application was not approved</strong>
+          <span style={{ fontSize: 13.5 }}>
+            You can contact support for clarification or submit a fresh application anytime.
+          </span>
+        </div>
+      )}
+
+      {(app.status === 'DOCUMENTS_REQUIRED' || documents.some((d) => d.status === 'REJECTED')) && (
+        <div
+          className="uf-card uf-no-print"
+          style={{
+            background: '#fffbeb',
+            border: '1px solid #fde68a',
+            borderLeft: '4px solid var(--uf-orange)',
+            color: '#92400e',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+          }}
+        >
+          <div style={{ display: 'grid', gap: 3 }}>
+            <strong style={{ fontSize: 15 }}>Document Re-upload Required</strong>
+            <span style={{ fontSize: 13 }}>
+              {documents.filter((d) => d.status === 'REJECTED').length > 0
+                ? 'One or more uploaded documents failed verification. Please upload a clear replacement.'
+                : 'Please upload the requested documents to continue review.'}
+            </span>
+          </div>
+          <Link to={`/customer/applications/${app.id}/edit/5`} className="btn btn-secondary btn-sm">
+            Upload New Document
+          </Link>
+        </div>
+      )}
 
       <PrintableDocumentSlip
         documentKind="APPLICATION_ACKNOWLEDGEMENT"
