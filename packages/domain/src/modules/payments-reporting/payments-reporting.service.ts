@@ -145,8 +145,16 @@ export function PaymentsAndReportingService(
               channel: 'IN_APP',
               templateKey: 'APPLICATION_LENDER_OUTCOME',
               recipientUserId: app.customerUserId,
-              title: `Lender Outcome Recorded — ${app.referenceCode}`,
-              message: `Authorized lender outcome recorded for ${app.referenceCode}. Sign in to view details.`,
+              title:
+                input.outcome === 'APPROVED'
+                  ? `Application Approved — ${app.referenceCode}`
+                  : input.outcome === 'DECLINED'
+                    ? `Application Update — ${app.referenceCode}`
+                    : `Decision Recorded — ${app.referenceCode}`,
+              message:
+                input.outcome === 'APPROVED'
+                  ? `Your loan application ${app.referenceCode} is approved! Sign in to view details.`
+                  : `There is a decision update on your loan application ${app.referenceCode}. Sign in to view details.`,
               actionUrl: `/customer/applications/${app.id}/track`,
             },
           }),
@@ -158,7 +166,7 @@ export function PaymentsAndReportingService(
         {
           actorUserId: actor.userId,
           actorRoles: actor.roles,
-          action: 'application.lender_outcome_recorded',
+          action: 'application.decision_recorded',
           entityType: 'Application',
           entityId: app.id,
           requestId: correlationId,

@@ -30,7 +30,7 @@ export function PrismaAuditRepository(prisma: PrismaClient) {
           entityId: entry.entityId && /^[0-9a-f-]{36}$/i.test(entry.entityId)
             ? entry.entityId
             : crypto.randomUUID(),
-          eventKind: entry.action,
+          eventKind: (entry.action || 'AUDIT').slice(0, 32),
           visibility: 'INTERNAL',
           actorId: entry.actorUserId ?? null,
           message: entry.reason ? entry.reason.slice(0, 240) : null,
