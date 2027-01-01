@@ -1047,5 +1047,59 @@ export function ApplicationsService(
     assertInternalMfa(actor);
     return repo.listDocumentsForAdmin(filter);
   },
+
+    async saveBankDetails(params: {
+    actor: AuthActorContext;
+    applicationId: string;
+    bankDetails: {
+      accountHolderName: string;
+      accountNumber: string;
+      ifscCode: string;
+      bankName: string;
+      branchName: string;
+      accountType: string;
+    };
+    requestId: string;
+  }) {
+    assertPermission(params.actor, PERMISSIONS.APPLICATION_WRITE_OWN);
+    const app = await repo.findById(params.applicationId);
+    if (!app) throw NotFoundError('Application not found');
+    if (app.customerId !== params.actor.customerId) {
+      throw ForbiddenError('Not authorized');
+    }
+    const clean = {
+      accountHolderName: params.bankDetails.accountHolderName.trim(),
+      accountNumber: params.bankDetails.accountNumber.trim(),
+      ifscCode: params.bankDetails.ifscCode.trim().toUpperCase(),
+      bankName: params.bankDetails.bankName.trim(),
+      branchName: params.bankDetails.branchName.trim(),
+      accountType: params.bankDetails.accountType,
+      submittedAt: new Date().toISOString(),
+    };
+    await uow.runInTransaction(async (tx) => {
+      await repo.saveBankDetails(
+        {
+          applicationId: app.id,
+          submittedByUserId: params.actor.userId,
+          bankDetails: clean,
+        },
+        tx
+      );
+      await audit.record(
+        {
+          actorUserId: params.actor.userId,
+          actorRoles: params.actor.roles,
+          action: 'application.bank_details_saved',
+          entityType: 'Application',
+          entityId: app.id,
+          requestId: params.requestId,
+          diffSummary: { bankName: clean.bankName, ifscCode: clean.ifscCode },
+          outcome: 'SUCCESS',
+        },
+        tx
+      );
+    });
+    return { bankDetails: clean };
+  },
   };
 }

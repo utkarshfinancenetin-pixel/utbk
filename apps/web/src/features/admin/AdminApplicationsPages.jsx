@@ -641,8 +641,49 @@ export function AdminApplicationReviewPage() {
         </div>
       )}
 
-      {tab === 'application' && (
+      {tab === 'application' && (() => {
+        const bankStep = steps.find((s) => s.stepKey === 'bank_details');
+        const bankInfo = bankStep?.payload || null;
+        return (
         <div className="uf-card" style={{ display: 'grid', gap: 14 }}>
+          {bankInfo && (
+            <div
+              style={{
+                padding: 14,
+                borderRadius: 10,
+                border: '1px solid #a7f3d0',
+                background: '#ecfdf5',
+                display: 'grid',
+                gap: 10,
+              }}
+            >
+              <strong style={{ fontSize: 14, color: '#065f46' }}>
+                Disbursement Bank Details (Customer Submitted)
+              </strong>
+              <div className="grid md-grid-3 gap-3" style={{ fontSize: 13 }}>
+                <div>
+                  <div style={{ fontSize: 11.5, color: '#047857' }}>Account Holder Name</div>
+                  <strong>{bankInfo.accountHolderName}</strong>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11.5, color: '#047857' }}>Account Number</div>
+                  <strong className="uf-tabular">{bankInfo.accountNumber}</strong>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11.5, color: '#047857' }}>IFSC Code</div>
+                  <strong className="uf-tabular">{bankInfo.ifscCode}</strong>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11.5, color: '#047857' }}>Bank &amp; Branch</div>
+                  <strong>{bankInfo.bankName} — {bankInfo.branchName}</strong>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11.5, color: '#047857' }}>Account Type</div>
+                  <strong>{bankInfo.accountType}</strong>
+                </div>
+              </div>
+            </div>
+          )}
           <h3 style={{ margin: 0, color: 'var(--uf-navy)' }}>Submitted Application Data</h3>
           {steps.length === 0 ? (
             <EmptyState title="No saved steps yet" />
@@ -690,7 +731,8 @@ export function AdminApplicationReviewPage() {
             </div>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {tab === 'documents' && (
         <div className="uf-card" style={{ display: 'grid', gap: 14 }}>

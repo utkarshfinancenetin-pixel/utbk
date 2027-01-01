@@ -690,6 +690,33 @@ export function PrismaApplicationsRepository(prisma: PrismaClient): ApplicationR
       return { id: ev.id };
     },
 
+    async saveBankDetails(input: any, tx: any): Promise<void> {
+      const db = getPrismaExecutor(prisma, tx);
+      const existing = await db.application.findUnique({ where: { id: input.applicationId } });
+      if (!existing) return;
+      const currentData = ((existing.data as Record<string, unknown>) ?? {});
+      await db.application.update({
+        where: { id: input.applicationId },
+        data: {
+          data: {
+            ...currentData,
+            bank_details: input.bankDetails,
+          } as Prisma.InputJsonValue,
+          version: { increment: 1 },
+        },
+      });
+      await db.entityEvent.create({
+        data: {
+          entityType: 'APPLICATION',
+          entityId: input.applicationId,
+          eventKind: 'BANK_DETAILS',
+          visibility: 'CUSTOMER',
+          actorId: input.submittedByUserId,
+          message: `Bank details submitted (${input.bankDetails.bankName} • IFSC ${input.bankDetails.ifscCode}).`,
+        },
+      });
+    },
+
     async listLocationsStates() {
       const rows = await prisma.location.findMany({
         where: { isServiceable: true },

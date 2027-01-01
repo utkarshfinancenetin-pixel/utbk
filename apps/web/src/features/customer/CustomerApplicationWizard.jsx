@@ -41,6 +41,7 @@ import {
   useGetProductFormQuery,
   useRespondToInfoRequestMutation,
   useSaveApplicationStepMutation,
+  useSaveCustomerBankDetailsMutation,
   useSearchPincodesQuery,
   useSubmitApplicationMutation,
   useUploadCustomerDocumentMutation,
@@ -1463,10 +1464,125 @@ export function CustomerApplicationTrackPage() {
   const { data, isLoading, isError, error, refetch } = useGetCustomerApplicationDetailQuery(id);
   const [respondInfo, { isLoading: responding }] = useRespondToInfoRequestMutation();
   const [withdrawApp, { isLoading: withdrawing }] = useWithdrawApplicationMutation();
+  const [saveBankDetails, { isLoading: savingBank }] = useSaveCustomerBankDetailsMutation();
+  const [uploadDocument] = useUploadCustomerDocumentMutation();
 
   const [responseText, setResponseText] = useState('');
   const [withdrawReason, setWithdrawReason] = useState('');
   const [confirmWithdrawOpen, setConfirmWithdrawOpen] = useState(false);
+
+  const [bankHolderName, setBankHolderName] = useState('');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [confirmAccountNumber, setConfirmAccountNumber] = useState('');
+  const [ifscCode, setIfscCode] = useState('');
+  const [bankName, setBankName] = useState('');
+  const [branchName, setBranchName] = useState('');
+  const [accountType, setAccountType] = useState('SAVINGS');
+  const [ifscLoading, setIfscLoading] = useState(false);
+  const [bankError, setBankError] = useState('');
+  const [bankNotice, setBankNotice] = useState('');
+  const [editingBank, setEditingBank] = useState(false);
+  const [uploadingProof, setUploadingProof] = useState(false);
+
+  const existingBankStep = (data?.data?.application?.steps ?? []).find((s) => s.stepKey === 'bank_details');
+  const savedBank = existingBankStep?.payload || null;
+
+  useEffect(() => {
+    const cleanIfsc = ifscCode.trim().toUpperCase();
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(cleanIfsc)) return;
+    let cancelled = false;
+    setIfscLoading(true);
+    fetch(`https://ifsc.razorpay.com/${cleanIfsc}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (cancelled || !json) return;
+        if (json.BANK) setBankName(json.BANK);
+        if (json.BRANCH) setBranchName(json.BRANCH);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setIfscLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ifscCode]);
+
+  const handleSaveBank = async (e) => {
+    e.preventDefault();
+    setBankError('');
+    setBankNotice('');
+    if (bankHolderName.trim().length < 2) {
+      setBankError('Please enter Account Holder Name.');
+      return;
+    }
+    if (!/^\d{6,20}$/.test(accountNumber.trim())) {
+      setBankError('Account Number must be 6 to 20 digits.');
+      return;
+    }
+    if (accountNumber.trim() !== confirmAccountNumber.trim()) {
+      setBankError('Account Number and Confirm Account Number do not match.');
+      return;
+    }
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscCode.trim().toUpperCase())) {
+      setBankError('Enter a valid 11-character IFSC Code (e.g. HDFC0001234).');
+      return;
+    }
+    if (!bankName.trim() || !branchName.trim()) {
+      setBankError('Please enter Bank Name and Branch Name.');
+      return;
+    }
+    try {
+      await saveBankDetails({
+        applicationId: id,
+        accountHolderName: bankHolderName.trim(),
+        accountNumber: accountNumber.trim(),
+        ifscCode: ifscCode.trim().toUpperCase(),
+        bankName: bankName.trim(),
+        branchName: branchName.trim(),
+        accountType,
+      }).unwrap();
+      setBankNotice('Bank details saved securely for disbursement.');
+      setEditingBank(false);
+      await refetch();
+    } catch (err) {
+      setBankError(getApiErrorMessage(err, 'Could not save bank details.'));
+    }
+  };
+
+  const handleBankProofUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBankError('');
+    setBankNotice('');
+    if (!WIZARD_ACCEPTED_MIMES.includes(file.type)) {
+      setBankError('Only PDF, PNG, or JPG files are allowed for bank proof.');
+      return;
+    }
+    if (file.size > WIZARD_MAX_DOC_BYTES) {
+      setBankError('File size must be 5 MB or less.');
+      return;
+    }
+    setUploadingProof(true);
+    try {
+      const contentBase64 = await wizardFileToBase64(file);
+      await uploadDocument({
+        applicationId: id,
+        requirementCode: 'BANK_DETAILS_PROOF',
+        documentCategory: 'BANKING',
+        originalFileName: file.name,
+        mimeType: file.type,
+        contentBase64,
+      }).unwrap();
+      setBankNotice('Bank statement / cancelled cheque uploaded successfully.');
+      await refetch();
+    } catch (err) {
+      setBankError(getApiErrorMessage(err, 'Failed to upload bank statement / cheque.'));
+    } finally {
+      setUploadingProof(false);
+    }
+  };
 
   if (isLoading) return <LoadingSkeleton variant="detail" rows={5} />;
   if (isError || !data?.data?.application) {
@@ -1530,6 +1646,178 @@ export function CustomerApplicationTrackPage() {
           <span style={{ fontSize: 13.5 }}>
             Reference {app.referenceCode} has been approved by our manager. Our team will reach out with the next steps.
           </span>
+        </div>
+      )}
+
+      {['APPROVED', 'LENDER_CONFIRMED_APPROVED'].includes(app.status) && (
+        <div className="uf-card uf-no-print" style={{ display: 'grid', gap: 14, borderTop: '3px solid var(--uf-navy)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: 16, color: 'var(--uf-navy)' }}>Bank Details for Disbursement</h3>
+              <p style={{ margin: '2px 0 0', fontSize: 12.5, color: 'var(--uf-muted)' }}>
+                Provide your bank account details where the approved loan amount should be transferred.
+              </p>
+            </div>
+            {savedBank && !editingBank && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 11.5, fontWeight: 600, padding: '3px 9px', borderRadius: 999, background: '#dcfce7', color: '#166534' }}>
+                  Submitted
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => {
+                    setBankHolderName(savedBank.accountHolderName || '');
+                    setAccountNumber(savedBank.accountNumber || '');
+                    setConfirmAccountNumber(savedBank.accountNumber || '');
+                    setIfscCode(savedBank.ifscCode || '');
+                    setBankName(savedBank.bankName || '');
+                    setBranchName(savedBank.branchName || '');
+                    setAccountType(savedBank.accountType || 'SAVINGS');
+                    setEditingBank(true);
+                  }}
+                >
+                  Edit
+                </button>
+              </div>
+            )}
+          </div>
+
+          {bankError && <ErrorState message={bankError} />}
+          {bankNotice && (
+            <div style={{ padding: '10px 14px', borderRadius: 8, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', fontSize: 13 }}>
+              {bankNotice}
+            </div>
+          )}
+
+          {savedBank && !editingBank ? (
+            <div className="grid md-grid-3 gap-3" style={{ fontSize: 13.5 }}>
+              <div>
+                <div style={{ fontSize: 11.5, color: 'var(--uf-muted)' }}>Account Holder Name</div>
+                <strong>{savedBank.accountHolderName}</strong>
+              </div>
+              <div>
+                <div style={{ fontSize: 11.5, color: 'var(--uf-muted)' }}>Account Number</div>
+                <strong className="uf-tabular">••••{String(savedBank.accountNumber || '').slice(-4)}</strong>
+              </div>
+              <div>
+                <div style={{ fontSize: 11.5, color: 'var(--uf-muted)' }}>IFSC Code</div>
+                <strong className="uf-tabular">{savedBank.ifscCode}</strong>
+              </div>
+              <div>
+                <div style={{ fontSize: 11.5, color: 'var(--uf-muted)' }}>Bank &amp; Branch</div>
+                <strong>{savedBank.bankName} — {savedBank.branchName}</strong>
+              </div>
+              <div>
+                <div style={{ fontSize: 11.5, color: 'var(--uf-muted)' }}>Account Type</div>
+                <strong>{savedBank.accountType}</strong>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleSaveBank} style={{ display: 'grid', gap: 12 }}>
+              <div className="grid md-grid-2 gap-3">
+                <FormField id="bkHolder" label="Account Holder Name" required>
+                  <input
+                    id="bkHolder"
+                    className="form-input"
+                    required
+                    placeholder="As per bank passbook"
+                    value={bankHolderName}
+                    onChange={(e) => setBankHolderName(e.target.value)}
+                  />
+                </FormField>
+                <FormField id="bkType" label="Account Type" required>
+                  <select id="bkType" className="form-select" value={accountType} onChange={(e) => setAccountType(e.target.value)}>
+                    <option value="SAVINGS">Savings Account</option>
+                    <option value="CURRENT">Current Account</option>
+                    <option value="OTHER">Other</option>
+                  </select>
+                </FormField>
+                <FormField id="bkAcct" label="Account Number" required>
+                  <input
+                    id="bkAcct"
+                    className="form-input uf-tabular"
+                    required
+                    placeholder="Enter account number"
+                    value={accountNumber}
+                    onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 20))}
+                  />
+                </FormField>
+                <FormField id="bkAcctConfirm" label="Confirm Account Number" required>
+                  <input
+                    id="bkAcctConfirm"
+                    className="form-input uf-tabular"
+                    required
+                    placeholder="Re-enter account number"
+                    value={confirmAccountNumber}
+                    onChange={(e) => setConfirmAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 20))}
+                  />
+                </FormField>
+                <FormField
+                  id="bkIfsc"
+                  label="IFSC Code"
+                  required
+                  hint={ifscLoading ? 'Fetching bank & branch...' : '11-character code (auto-fills bank & branch)'}
+                >
+                  <input
+                    id="bkIfsc"
+                    className="form-input uf-tabular"
+                    required
+                    maxLength={11}
+                    placeholder="e.g. HDFC0001234"
+                    value={ifscCode}
+                    onChange={(e) => setIfscCode(e.target.value.toUpperCase().slice(0, 11))}
+                  />
+                </FormField>
+                <FormField id="bkName" label="Bank Name" required>
+                  <input
+                    id="bkName"
+                    className="form-input"
+                    required
+                    placeholder="Auto-filled from IFSC"
+                    value={bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                  />
+                </FormField>
+                <FormField id="bkBranch" label="Branch Name" required>
+                  <input
+                    id="bkBranch"
+                    className="form-input"
+                    required
+                    placeholder="Auto-filled from IFSC"
+                    value={branchName}
+                    onChange={(e) => setBranchName(e.target.value)}
+                  />
+                </FormField>
+                <FormField id="bkProof" label="Bank Statement / Cancelled Cheque (Optional)" hint="PDF, PNG, or JPG (max 5 MB)">
+                  <label
+                    htmlFor="bkProof"
+                    className="btn btn-outline btn-sm"
+                    style={{ cursor: uploadingProof ? 'wait' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, width: 'fit-content' }}
+                  >
+                    <UploadCloud size={14} /> {uploadingProof ? 'Uploading...' : 'Upload Cheque / Statement'}
+                  </label>
+                  <input
+                    id="bkProof"
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                    style={{ display: 'none' }}
+                    onChange={(e) => void handleBankProofUpload(e)}
+                  />
+                </FormField>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                {savedBank && (
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditingBank(false)}>
+                    Cancel
+                  </button>
+                )}
+                <button type="submit" disabled={savingBank} className="btn btn-secondary btn-sm">
+                  {savingBank ? 'Saving Bank Details...' : 'Submit Bank Details'}
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       )}
 

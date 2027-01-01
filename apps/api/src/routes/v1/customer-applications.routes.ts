@@ -11,6 +11,7 @@ import {
   listCustomerApplicationsSchema,
   respondInfoRequestSchema,
   saveApplicationStepSchema,
+  saveBankDetailsSchema,
   submitApplicationSchema,
   uploadCustomerDocumentSchema,
   withdrawApplicationSchema,
@@ -116,6 +117,13 @@ export function createCustomerApplicationsRouter(
     requirePermission(PERMISSIONS.APPLICATION_READ_OWN),
     validateRequest(customerDocumentIdParamSchema),
     controller.downloadDocument
+  );
+
+  router.post(
+    '/customer/applications/:id/bank-details',
+    requirePermission(PERMISSIONS.APPLICATION_WRITE_OWN),
+    validateRequest(saveBankDetailsSchema),
+    controller.saveBankDetails
   );
 
   return router;

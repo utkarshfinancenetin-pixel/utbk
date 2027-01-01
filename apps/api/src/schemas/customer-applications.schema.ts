@@ -108,3 +108,15 @@ export const customerDocumentIdParamSchema = {
     docId: uuidSchema,
   }),
 };
+
+export const saveBankDetailsSchema = {
+  params: uuidParamSchema,
+  body: z.object({
+    accountHolderName: z.string().trim().min(2).max(120),
+    accountNumber: z.string().trim().regex(/^\d{6,20}$/, 'Account number must be 6 to 20 digits'),
+    ifscCode: z.string().trim().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/i, 'Enter a valid 11-character IFSC code'),
+    bankName: z.string().trim().min(2).max(120),
+    branchName: z.string().trim().min(2).max(160),
+    accountType: z.enum(['SAVINGS', 'CURRENT', 'OTHER']).default('SAVINGS'),
+  }),
+};

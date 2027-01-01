@@ -178,5 +178,15 @@ export function CustomerApplicationsController(
     res.setHeader('Cache-Control', 'private, no-store');
     res.status(HTTP_STATUS.OK).send(obj.body);
   }),
+
+    saveBankDetails: asyncHandler(async (req, res) => {
+    const result = await applicationsService.saveBankDetails({
+      actor: req.actor!,
+      applicationId: String(req.params.id),
+      bankDetails: req.body,
+      requestId: req.requestId,
+    });
+    sendSuccess(req, res, result, HTTP_STATUS.OK);
+  }),
   };
 }

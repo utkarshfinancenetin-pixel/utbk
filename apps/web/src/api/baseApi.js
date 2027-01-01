@@ -421,6 +421,14 @@ export const baseApi = createApi({
       }),
       invalidatesTags: (_r, _e, { applicationId }) => [{ type: 'Documents', id: applicationId }, 'Documents', 'Applications'],
     }),
+    saveCustomerBankDetails: builder.mutation({
+      query: ({ applicationId, ...body }) => ({
+        url: `/customer/applications/${applicationId}/bank-details`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (_r, _e, { applicationId }) => [{ type: 'Applications', id: applicationId }, 'Applications'],
+    }),
     reviewAdminDocument: builder.mutation({
       query: ({ id, ...body }) => ({ url: `/admin/documents/${id}/review`, method: 'POST', body }),
       invalidatesTags: ['Documents', 'Applications'],
@@ -583,6 +591,7 @@ export const {
   useGetAdminDocumentsQuery,
   useGetCustomerDocumentRequirementsQuery,
   useUploadCustomerDocumentMutation,
+  useSaveCustomerBankDetailsMutation,
   useReviewAdminDocumentMutation,
   useRecordAdminLenderOutcomeMutation,
   useGetCustomerPaymentsQuery,

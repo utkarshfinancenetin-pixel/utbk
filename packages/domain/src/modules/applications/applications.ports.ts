@@ -287,6 +287,22 @@ export interface ApplicationRepositoryPort {
     },
     tx: TransactionContext
   ): Promise<{ id: string }>;
+  saveBankDetails(
+    input: {
+      applicationId: string;
+      submittedByUserId: string;
+      bankDetails: {
+        accountHolderName: string;
+        accountNumber: string;
+        ifscCode: string;
+        bankName: string;
+        branchName: string;
+        accountType: string;
+        submittedAt: string;
+      };
+    },
+    tx: TransactionContext
+  ): Promise<void>;
   listLocationsStates(): Promise<Array<{ code: string; name: string }>>;
   listLocationDistricts(stateCode: string): Promise<Array<{ id: string; stateCode: string; name: string }>>;
   listLocationCities(districtId: string): Promise<Array<{ id: string; districtId: string; name: string }>>;
