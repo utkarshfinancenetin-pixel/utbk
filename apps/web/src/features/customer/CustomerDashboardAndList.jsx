@@ -20,8 +20,10 @@ import {
   EmptyState,
   ErrorState,
   FilterBar,
+  FormField,
   LoadingSkeleton,
   MetricCard,
+  AccessibleModal,
   PageHeader,
   SearchInput,
   SectionHeader,
@@ -33,14 +35,51 @@ import {
   useGetCustomerPaymentsQuery,
   useGetMeQuery,
   useGetNotificationsQuery,
+  useUpdateMeMutation,
 } from '../../api/baseApi';
 import { getApiErrorMessage } from '../../errors';
 
 export function CustomerDashboardPage() {
-  const { data: meData } = useGetMeQuery();
+  const { data: meData, refetch: refetchMe } = useGetMeQuery();
+  const [updateMe, { isLoading: savingProfile }] = useUpdateMeMutation();
   const { data, isLoading, isError, error, refetch } = useGetCustomerDashboardQuery();
   const { data: paymentsData } = useGetCustomerPaymentsQuery();
   const { data: notifData } = useGetNotificationsQuery({ limit: 4 });
+
+  const user = meData?.data?.user;
+  const needsProfileCompletion = Boolean(
+    user &&
+      (!user.mobile ||
+        !user.fullName ||
+        user.fullName.trim().toLowerCase() === 'applicant' ||
+        user.fullName.trim().toLowerCase().startsWith('user '))
+  );
+  const [profileDismissed, setProfileDismissed] = useState(false);
+  const [profileName, setProfileName] = useState('');
+  const [profilePhone, setProfilePhone] = useState('');
+  const [profileError, setProfileError] = useState('');
+
+  const handleSaveBasicDetails = async (e) => {
+    e.preventDefault();
+    setProfileError('');
+    const cleanName = (profileName || user?.fullName || '').trim();
+    const digits = (profilePhone || user?.mobile || '').replace(/\D/g, '').slice(-10);
+    if (cleanName.length < 2) {
+      setProfileError('Please enter your full name.');
+      return;
+    }
+    if (!/^[6-9]\d{9}$/.test(digits)) {
+      setProfileError('Please enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    try {
+      await updateMe({ fullName: cleanName, phone: digits }).unwrap();
+      await refetchMe();
+      setProfileDismissed(true);
+    } catch (err) {
+      setProfileError(getApiErrorMessage(err, 'Could not save details. Please try again.'));
+    }
+  };
 
   if (isLoading) {
     return (
@@ -55,7 +94,6 @@ export function CustomerDashboardPage() {
   }
 
   const dash = data?.data;
-  const user = meData?.data?.user;
   const apps = dash?.applications ?? [];
   const receipts = paymentsData?.data?.receipts ?? [];
   const notifications = notifData?.data?.items ?? [];
@@ -63,6 +101,49 @@ export function CustomerDashboardPage() {
 
   return (
     <div style={{ display: 'grid', gap: 20 }}>
+      <AccessibleModal
+        isOpen={needsProfileCompletion && !profileDismissed}
+        title="Complete Your Basic Details"
+        onClose={() => setProfileDismissed(true)}
+        size="sm"
+      >
+        <form onSubmit={handleSaveBasicDetails} style={{ display: 'grid', gap: 14 }}>
+          <p style={{ margin: 0, fontSize: 13.5, color: 'var(--uf-muted)', lineHeight: 1.5 }}>
+            Add your full name and 10-digit mobile number so we can send OTP, WhatsApp status updates, and assist with your loan application.
+          </p>
+          {profileError && <ErrorState message={profileError} />}
+          <FormField id="modalFullName" label="Full Name" required>
+            <input
+              id="modalFullName"
+              className="form-input"
+              placeholder="e.g. Amit Sharma"
+              value={profileName || (user?.fullName && user.fullName.toLowerCase() !== 'applicant' ? user.fullName : '')}
+              onChange={(e) => setProfileName(e.target.value)}
+              required
+            />
+          </FormField>
+          <FormField id="modalMobile" label="Mobile Number (10 digits)" required hint="Used for WhatsApp alerts & OTP verification">
+            <input
+              id="modalMobile"
+              type="tel"
+              className="form-input uf-tabular"
+              placeholder="9876543210"
+              maxLength={10}
+              value={profilePhone || (user?.mobile ? user.mobile.replace(/\D/g, '').slice(-10) : '')}
+              onChange={(e) => setProfilePhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+              required
+            />
+          </FormField>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => setProfileDismissed(true)}>
+              Later
+            </button>
+            <button type="submit" disabled={savingProfile} className="btn btn-secondary btn-sm">
+              {savingProfile ? 'Saving...' : 'Save Details'}
+            </button>
+          </div>
+        </form>
+      </AccessibleModal>
       <PageHeader
         title={`Welcome, ${user?.fullName || 'Applicant'}`}
         subtitle="Track active loan applications, respond to verification queries, and review verified records."
@@ -191,10 +272,18 @@ export function CustomerDashboardPage() {
           ) : (
             <div style={{ display: 'grid', gap: 14 }}>
               {apps.map((app) => {
-                const isEditable = app.status === 'DRAFT' || app.status === 'DOCUMENTS_REQUIRED';
-                const targetUrl = isEditable
+                const isDraft = app.status === 'DRAFT';
+                const needsDocs = app.status === 'DOCUMENTS_REQUIRED';
+                const targetUrl = isDraft
                   ? `/customer/applications/${app.id}/edit/1`
-                  : `/customer/applications/${app.id}/track`;
+                  : needsDocs
+                    ? `/customer/applications/${app.id}/edit/5`
+                    : `/customer/applications/${app.id}/track`;
+                const actionLabel = isDraft
+                  ? 'Continue Application'
+                  : needsDocs
+                    ? 'Upload Documents'
+                    : 'View Tracking';
 
                 return (
                   <div key={app.id} className="uf-card" style={{ display: 'grid', gap: 14 }}>
@@ -227,7 +316,7 @@ export function CustomerDashboardPage() {
                       </div>
 
                       <Link to={targetUrl} className="btn btn-secondary btn-sm">
-                        {isEditable ? 'Continue Application' : 'View Tracking'} <ArrowRight size={14} />
+                        {actionLabel} <ArrowRight size={14} />
                       </Link>
                     </div>
 
@@ -545,18 +634,25 @@ export function CustomerApplicationsListPage() {
       key: 'action',
       header: 'Action',
       align: 'right',
-      render: (a) => (
-        <Link
-          to={
-            a.status === 'DRAFT' || a.status === 'DOCUMENTS_REQUIRED'
-              ? `/customer/applications/${a.id}/edit/1`
-              : `/customer/applications/${a.id}/track`
-          }
-          className="btn btn-outline btn-sm"
-        >
-          {a.status === 'DRAFT' || a.status === 'DOCUMENTS_REQUIRED' ? 'Continue Application' : 'Track'}
-        </Link>
-      ),
+      render: (a) => {
+        const isDraft = a.status === 'DRAFT';
+        const needsDocs = a.status === 'DOCUMENTS_REQUIRED';
+        const to = isDraft
+          ? `/customer/applications/${a.id}/edit/1`
+          : needsDocs
+            ? `/customer/applications/${a.id}/edit/5`
+            : `/customer/applications/${a.id}/track`;
+        const label = isDraft
+          ? 'Continue Application'
+          : needsDocs
+            ? 'Upload Documents'
+            : 'Track';
+        return (
+          <Link to={to} className="btn btn-outline btn-sm">
+            {label}
+          </Link>
+        );
+      },
     },
   ];
 

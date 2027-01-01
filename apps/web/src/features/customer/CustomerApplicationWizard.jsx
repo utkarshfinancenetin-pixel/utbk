@@ -6,11 +6,13 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  ExternalLink,
   FilePlus2,
   MapPin,
   Save,
   Send,
   ShieldCheck,
+  UploadCloud,
 } from 'lucide-react';
 import { formatInrFromPaise, formatIstDateTime } from '@utkarsh/contracts';
 import {
@@ -31,6 +33,7 @@ import {
   useCreateCustomerApplicationMutation,
   useGetCatalogProductsQuery,
   useGetCustomerApplicationDetailQuery,
+  useGetCustomerDocumentRequirementsQuery,
   useGetLocationCitiesQuery,
   useGetLocationDistrictsQuery,
   useGetLocationStatesQuery,
@@ -40,6 +43,7 @@ import {
   useSaveApplicationStepMutation,
   useSearchPincodesQuery,
   useSubmitApplicationMutation,
+  useUploadCustomerDocumentMutation,
   useWithdrawApplicationMutation,
 } from '../../api/baseApi';
 import { COMPANY_CONFIG } from '../../data/companyConfig';
@@ -50,6 +54,7 @@ const STEP_KEYS = [
   'personal_contact',
   'address_geography',
   'employment_financial',
+  'documents_verification',
   'review_consent',
 ];
 
@@ -58,8 +63,29 @@ const WIZARD_STEPS = [
   { key: 'personal_contact', title: 'Personal & Contact', description: 'Applicant identity & confirmation' },
   { key: 'address_geography', title: 'Location & PIN Code', description: 'State, district, city & PIN' },
   { key: 'employment_financial', title: 'Employment & Income', description: 'Occupation & earnings band' },
+  { key: 'documents_verification', title: 'Documents Upload', description: 'PAN, Aadhaar & bank statement' },
   { key: 'review_consent', title: 'Summary & Submit', description: 'Final review & declaration' },
 ];
+
+const WIZARD_DOC_SLOTS = [
+  { key: 'PAN_CARD', category: 'KYC', title: 'PAN Card', required: true, hint: 'Clear PDF/JPG/PNG copy of PAN card' },
+  { key: 'AADHAAR_CARD', category: 'KYC', title: 'Aadhaar Card', required: true, hint: 'Front & back copy (PDF/JPG/PNG)' },
+  { key: 'BANK_STATEMENT', category: 'BANKING', title: 'Bank Statement (6–12 Months)', required: true, hint: 'Primary bank account statement (PDF)' },
+  { key: 'INCOME_PROOF', category: 'INCOME', title: 'Income Proof', required: false, hint: 'Salary slips, Form 16, or latest ITR' },
+  { key: 'BUSINESS_PROOF', category: 'BUSINESS', title: 'Business / Udyam / GST Proof', required: false, hint: 'Udyam, GST registration, or shop license' },
+];
+
+const WIZARD_MAX_DOC_BYTES = 5 * 1024 * 1024;
+const WIZARD_ACCEPTED_MIMES = ['application/pdf', 'image/png', 'image/jpeg'];
+
+function wizardFileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(new Error('Could not read file'));
+    reader.readAsDataURL(file);
+  });
+}
 
 export function NewCustomerApplicationPage() {
   const navigate = useNavigate();
@@ -264,23 +290,72 @@ export function NewCustomerApplicationPage() {
 export function CustomerApplicationWizardPage() {
   const { id, step = '1' } = useParams();
   const navigate = useNavigate();
-  const stepNum = Math.min(5, Math.max(1, Number(step) || 1));
+  const stepNum = Math.min(6, Math.max(1, Number(step) || 1));
   const stepKey = STEP_KEYS[stepNum - 1];
 
   const { data: meData } = useGetMeQuery();
   const { data: detailRes, isLoading, isError, error, refetch } = useGetCustomerApplicationDetailQuery(id);
   const app = detailRes?.data?.application;
+  const isSubmitted = Boolean(app && app.status !== 'DRAFT');
+  const canUploadDocs = Boolean(app && (app.status === 'DRAFT' || app.status === 'DOCUMENTS_REQUIRED'));
 
   const { data: formDefRes } = useGetProductFormQuery(app?.productSlug, { skip: !app?.productSlug });
   const { data: statesRes } = useGetLocationStatesQuery();
+  const { data: docsRes, refetch: refetchDocs } = useGetCustomerDocumentRequirementsQuery(app?.id, {
+    skip: !app?.id,
+  });
 
   const [saveStep, { isLoading: saving }] = useSaveApplicationStepMutation();
   const [submitApp, { isLoading: submitting }] = useSubmitApplicationMutation();
+  const [uploadDocument] = useUploadCustomerDocumentMutation();
 
   const [localVersion, setLocalVersion] = useState(1);
   const [lastSavedAt, setLastSavedAt] = useState('');
   const [saveError, setSaveError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
+  const [docUploadingKey, setDocUploadingKey] = useState('');
+  const [docNotice, setDocNotice] = useState('');
+  const [docError, setDocError] = useState('');
+
+  const serverDocs = docsRes?.data?.documents || [];
+  const docByCode = useMemo(
+    () => new Map(serverDocs.map((d) => [d.requirementCode, d])),
+    [serverDocs]
+  );
+
+  const handleWizardDocUpload = async (slot, event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    setDocError('');
+    setDocNotice('');
+    if (!file || !app) return;
+    if (!WIZARD_ACCEPTED_MIMES.includes(file.type)) {
+      setDocError(`${slot.title}: Only PDF, PNG, or JPG files are allowed.`);
+      return;
+    }
+    if (file.size > WIZARD_MAX_DOC_BYTES) {
+      setDocError(`${slot.title}: File size must be 5 MB or less.`);
+      return;
+    }
+    setDocUploadingKey(slot.key);
+    try {
+      const contentBase64 = await wizardFileToBase64(file);
+      await uploadDocument({
+        applicationId: app.id,
+        requirementCode: slot.key,
+        documentCategory: slot.category,
+        originalFileName: file.name,
+        mimeType: file.type,
+        contentBase64,
+      }).unwrap();
+      setDocNotice(`${slot.title} uploaded securely.`);
+      await refetchDocs();
+    } catch (err) {
+      setDocError(getApiErrorMessage(err, `Failed to upload ${slot.title}.`));
+    } finally {
+      setDocUploadingKey('');
+    }
+  };
 
   const [stepPayloads, setStepPayloads] = useState({
     loan_request: { purpose: 'Working Capital', applicantType: 'INDIVIDUAL', requestedAmountRupees: 500000, requestedTenureMonths: 36 },
@@ -515,7 +590,7 @@ export function CustomerApplicationWizardPage() {
       if (!String(p.employmentCategory || '').trim()) {
         errs.employmentCategory = 'Please select an employment / business category.';
       }
-    } else if (sNum === 5) {
+    } else if (sNum === 6) {
       if (!p.consentAccepted) {
         errs.consentAccepted = 'Please accept the declaration & consent checkbox to submit.';
       }
@@ -527,6 +602,18 @@ export function CustomerApplicationWizardPage() {
 
   const handleSaveStep = async (goNext = false) => {
     setSaveError('');
+    if (isSubmitted) {
+      if (goNext && stepNum < 6) {
+        navigate(`/customer/applications/${app.id}/edit/${stepNum + 1}`);
+      }
+      return;
+    }
+    if (stepNum === 5) {
+      if (goNext) {
+        navigate(`/customer/applications/${app.id}/edit/6`);
+      }
+      return;
+    }
     if (goNext) {
       const errs = validateCurrentStep(stepNum);
       if (Object.keys(errs).length > 0) {
@@ -548,7 +635,7 @@ export function CustomerApplicationWizardPage() {
       setLocalVersion(res.data.application.version);
       setLastSavedAt(new Date().toLocaleTimeString('en-IN'));
       setFieldErrors({});
-      if (goNext && stepNum < 5) {
+      if (goNext && stepNum < 6) {
         navigate(`/customer/applications/${app.id}/edit/${stepNum + 1}`);
       }
     } catch (err) {
@@ -561,8 +648,9 @@ export function CustomerApplicationWizardPage() {
 
   const handleSubmitApplication = async (e) => {
     e.preventDefault();
+    if (isSubmitted) return;
     setSaveError('');
-    const errs = validateCurrentStep(5);
+    const errs = validateCurrentStep(6);
     if (Object.keys(errs).length > 0) {
       setSaveError('Please accept the required declaration & consent before submitting.');
       return;
@@ -613,7 +701,7 @@ export function CustomerApplicationWizardPage() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <strong style={{ fontSize: 13.5, color: 'var(--uf-navy)' }}>Application Steps</strong>
             <span className="uf-tabular" style={{ fontSize: 12, color: 'var(--uf-muted)' }}>
-              Step {stepNum} of 5
+              Step {stepNum} of 6
             </span>
           </div>
 
@@ -664,7 +752,7 @@ export function CustomerApplicationWizardPage() {
           >
             <div>
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--uf-orange)', textTransform: 'uppercase' }}>
-                Step {stepNum} of 5
+                Step {stepNum} of 6
               </div>
               <h2 style={{ margin: '2px 0 0', fontSize: 20, color: 'var(--uf-navy)' }}>
                 {WIZARD_STEPS[stepNum - 1].title}
@@ -676,11 +764,53 @@ export function CustomerApplicationWizardPage() {
             </span>
           </div>
 
+          {isSubmitted && stepNum !== 5 && (
+            <div
+              style={{
+                padding: '10px 14px',
+                borderRadius: 10,
+                background: '#eff6ff',
+                border: '1px solid #bfdbfe',
+                color: '#1e3a8a',
+                fontSize: 13,
+                marginBottom: 16,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 8,
+              }}
+            >
+              <span>
+                <strong>Application Already Submitted:</strong> Details on Steps 1–4 are locked.
+                {app.status === 'DOCUMENTS_REQUIRED' ? ' Please upload your requested documents on Step 5.' : ''}
+              </span>
+              {app.status === 'DOCUMENTS_REQUIRED' ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => navigate(`/customer/applications/${app.id}/edit/5`)}
+                >
+                  Go to Documents Upload
+                </button>
+              ) : (
+                <Link to={`/customer/applications/${app.id}/track`} className="btn btn-outline btn-sm">
+                  Track Status
+                </Link>
+              )}
+            </div>
+          )}
+
           {saveError && (
             <div className="mb-4">
               <ErrorState title="Save error" message={saveError} />
             </div>
           )}
+
+          <fieldset
+            disabled={isSubmitted && stepNum <= 4}
+            style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}
+          >
 
           {stepNum === 1 && (
             <div className="grid md-grid-2 gap-4">
@@ -995,6 +1125,138 @@ export function CustomerApplicationWizardPage() {
           )}
 
           {stepNum === 5 && (
+            <div style={{ display: 'grid', gap: 14 }}>
+              <div className="uf-banner-compliance">
+                <ShieldCheck size={16} style={{ display: 'inline', verticalAlign: 'text-bottom', marginRight: 6 }} />
+                <strong>Upload Your KYC &amp; Supporting Documents:</strong> Files uploaded here or in the{' '}
+                <Link to="/customer/documents" style={{ fontWeight: 600, color: 'var(--uf-navy)' }}>
+                  Documents tab
+                </Link>{' '}
+                sync automatically with this application (PDF, PNG, JPG, max 5 MB).
+              </div>
+
+              {docError && <ErrorState message={docError} />}
+              {docNotice && (
+                <div
+                  style={{
+                    padding: '10px 14px',
+                    borderRadius: 10,
+                    background: '#ecfdf5',
+                    border: '1px solid #a7f3d0',
+                    color: '#065f46',
+                    fontSize: 13.5,
+                    fontWeight: 500,
+                  }}
+                >
+                  {docNotice}
+                </div>
+              )}
+
+              <div style={{ display: 'grid', gap: 10 }}>
+                {WIZARD_DOC_SLOTS.map((slot) => {
+                  const doc = docByCode.get(slot.key);
+                  const isUploaded = doc && ['UPLOADED', 'VERIFIED', 'AVAILABLE_FOR_REVIEW'].includes(doc.status);
+                  const isVerified = doc?.status === 'VERIFIED';
+                  const isRejected = doc?.status === 'REJECTED';
+                  const isBusy = docUploadingKey === slot.key;
+                  const inputId = `wiz-doc-${slot.key}`;
+                  return (
+                    <div
+                      key={slot.key}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 12,
+                        padding: '12px 14px',
+                        borderRadius: 10,
+                        border: '1px solid var(--uf-border)',
+                        background: '#ffffff',
+                      }}
+                    >
+                      <div style={{ display: 'grid', gap: 3, minWidth: 200, flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <strong style={{ fontSize: 14, color: 'var(--uf-navy)' }}>{slot.title}</strong>
+                          <span
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 600,
+                              padding: '2px 7px',
+                              borderRadius: 999,
+                              background: slot.required ? '#fef3c7' : '#f1f5f9',
+                              color: slot.required ? '#92400e' : '#475569',
+                            }}
+                          >
+                            {slot.required ? 'Required' : 'Optional'}
+                          </span>
+                          {isVerified && (
+                            <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 7px', borderRadius: 999, background: '#dcfce7', color: '#166534' }}>
+                              Verified
+                            </span>
+                          )}
+                          {isUploaded && !isVerified && (
+                            <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 7px', borderRadius: 999, background: '#dbeafe', color: '#1e40af' }}>
+                              Uploaded
+                            </span>
+                          )}
+                          {isRejected && <StatusBadge status="REJECTED" label="Re-upload Needed" />}
+                        </div>
+                        <span style={{ fontSize: 12, color: 'var(--uf-muted)' }}>{slot.hint}</span>
+                        {doc && isUploaded && (
+                          <span className="uf-tabular" style={{ fontSize: 12, color: '#0f172a' }}>
+                            {doc.originalFilename || slot.title}
+                          </span>
+                        )}
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        {doc && (isUploaded || isRejected) && (
+                          <a
+                            href={`/api/v1/customer/applications/${app.id}/documents/${doc.id}/download`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-outline btn-sm"
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, textDecoration: 'none' }}
+                          >
+                            <ExternalLink size={13} /> View
+                          </a>
+                        )}
+                        {canUploadDocs && (
+                          <>
+                            <input
+                              id={inputId}
+                              type="file"
+                              accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                              disabled={isBusy}
+                              style={{ display: 'none' }}
+                              onChange={(e) => void handleWizardDocUpload(slot, e)}
+                            />
+                            <label
+                              htmlFor={inputId}
+                              className={isUploaded ? 'btn btn-outline btn-sm' : 'btn btn-primary btn-sm'}
+                              style={{
+                                cursor: isBusy ? 'wait' : 'pointer',
+                                opacity: isBusy ? 0.65 : 1,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                                margin: 0,
+                              }}
+                            >
+                              <UploadCloud size={13} /> {isBusy ? 'Uploading...' : isUploaded ? 'Replace' : 'Upload'}
+                            </label>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {stepNum === 6 && (
             <form onSubmit={handleSubmitApplication} style={{ display: 'grid', gap: 16 }}>
               <div
                 style={{
@@ -1013,7 +1275,7 @@ export function CustomerApplicationWizardPage() {
                     className="btn btn-outline btn-sm"
                     onClick={() => navigate(`/customer/applications/${app.id}/edit/1`)}
                   >
-                    Edit Details
+                    {isSubmitted ? 'View Details' : 'Edit Details'}
                   </button>
                 </div>
 
@@ -1045,10 +1307,19 @@ export function CustomerApplicationWizardPage() {
                     </strong>
                   </div>
                   <div>
-                    <div style={{ fontSize: 11.5, color: 'var(--uf-muted)' }}>Enterprise / Employer</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--uf-muted)' }}>Uploaded Documents</div>
                     <strong style={{ color: 'var(--uf-navy)' }}>
-                      {stepPayloads.employment_financial.entityName || 'Not specified'}
+                      {serverDocs.filter((d) => ['UPLOADED', 'VERIFIED', 'AVAILABLE_FOR_REVIEW'].includes(d.status)).length} / {WIZARD_DOC_SLOTS.length} uploaded
                     </strong>
+                    {' '}
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      style={{ marginLeft: 8, padding: '2px 8px', fontSize: 11.5 }}
+                      onClick={() => navigate(`/customer/applications/${app.id}/edit/5`)}
+                    >
+                      Manage
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1061,9 +1332,10 @@ export function CustomerApplicationWizardPage() {
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13.5 }}>
                 <input
                   type="checkbox"
-                  checked={Boolean(stepPayloads.review_consent.consentAccepted)}
+                  disabled={isSubmitted}
+                  checked={isSubmitted ? true : Boolean(stepPayloads.review_consent.consentAccepted)}
                   onChange={(e) => updateCurrentPayload({ consentAccepted: e.target.checked })}
-                  required
+                  required={!isSubmitted}
                 />
                 <span>
                   I confirm the provided details are accurate and consent to intake review and authorized lending partner assessment.
@@ -1073,6 +1345,7 @@ export function CustomerApplicationWizardPage() {
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, color: 'var(--uf-muted)' }}>
                 <input
                   type="checkbox"
+                  disabled={isSubmitted}
                   checked={Boolean(stepPayloads.review_consent.marketingOptIn)}
                   onChange={(e) => updateCurrentPayload({ marketingOptIn: e.target.checked })}
                 />
@@ -1083,22 +1356,24 @@ export function CustomerApplicationWizardPage() {
                 <button
                   type="button"
                   className="btn btn-outline"
-                  onClick={() => navigate(`/customer/applications/${app.id}/edit/4`)}
+                  onClick={() => navigate(`/customer/applications/${app.id}/edit/5`)}
                 >
                   <ArrowLeft size={14} /> Previous Step
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting || !stepPayloads.review_consent.consentAccepted}
+                  disabled={isSubmitted || submitting || !stepPayloads.review_consent.consentAccepted}
                   className="btn btn-secondary btn-lg"
                 >
-                  <Send size={15} /> {submitting ? 'Submitting Application...' : 'Submit Application (Zero Fee)'}
+                  <Send size={15} /> {isSubmitted ? 'Already Submitted' : submitting ? 'Submitting Application...' : 'Submit Application (Zero Fee)'}
                 </button>
               </div>
             </form>
           )}
 
-          {stepNum < 5 && (
+          </fieldset>
+
+          {stepNum < 6 && (
             <div
               style={{
                 display: 'flex',
@@ -1122,14 +1397,16 @@ export function CustomerApplicationWizardPage() {
                     <ArrowLeft size={14} /> Previous Step
                   </button>
                 )}
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void handleSaveStep(false)}
-                  className="btn btn-outline"
-                >
-                  <Save size={15} /> {saving ? 'Saving...' : 'Save Draft'}
-                </button>
+                {!isSubmitted && stepNum < 5 && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void handleSaveStep(false)}
+                    className="btn btn-outline"
+                  >
+                    <Save size={15} /> {saving ? 'Saving...' : 'Save Draft'}
+                  </button>
+                )}
               </div>
               <button
                 type="button"
@@ -1137,7 +1414,7 @@ export function CustomerApplicationWizardPage() {
                 onClick={() => void handleSaveStep(true)}
                 className="btn btn-secondary"
               >
-                <CheckCircle2 size={15} /> Save &amp; Continue
+                <CheckCircle2 size={15} /> {isSubmitted || stepNum === 5 ? 'Next Step' : 'Save & Continue'}
               </button>
             </div>
           )}

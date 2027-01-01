@@ -85,9 +85,13 @@ export const updateMeSchema = {
     .object({
       fullName: z.string().trim().min(2).max(120).optional(),
       preferredLanguage: languageSchema.optional(),
+      phone: z.string().trim().min(10).max(16).optional(),
     })
     .refine(
-      (data) => data.fullName !== undefined || data.preferredLanguage !== undefined,
+      (data) =>
+        data.fullName !== undefined ||
+        data.preferredLanguage !== undefined ||
+        data.phone !== undefined,
       nonEmptyPatchMessage
     ),
 };

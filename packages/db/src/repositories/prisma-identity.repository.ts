@@ -180,7 +180,7 @@ export function PrismaIdentityRepository(prisma: PrismaClient): IdentityReposito
 
     async updateUserProfile(
       userId: string,
-      patch: { fullName?: string; preferredLanguage?: string },
+      patch: { fullName?: string; preferredLanguage?: string; phone?: string },
       tx?: TransactionContext
     ): Promise<void> {
       const db = getPrismaExecutor(prisma, tx);
@@ -189,6 +189,7 @@ export function PrismaIdentityRepository(prisma: PrismaClient): IdentityReposito
         data: {
           ...(patch.fullName !== undefined ? { fullName: patch.fullName } : {}),
           ...(patch.preferredLanguage !== undefined ? { language: patch.preferredLanguage } : {}),
+          ...(patch.phone !== undefined ? { phone: patch.phone } : {}),
         },
       });
     },

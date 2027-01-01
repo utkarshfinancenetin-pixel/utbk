@@ -92,7 +92,7 @@ export interface IdentityRepositoryPort {
     input: { userId: string; contactType: 'MOBILE' | 'EMAIL'; normalizedValue: string; method: string },
     tx?: TransactionContext
   ): Promise<void>;
-  updateUserProfile(userId: string, patch: { fullName?: string; preferredLanguage?: string }, tx?: TransactionContext): Promise<void>;
+  updateUserProfile(userId: string, patch: { fullName?: string; preferredLanguage?: string; phone?: string }, tx?: TransactionContext): Promise<void>;
   updatePasswordHash(userId: string, passwordHash: string, tx?: TransactionContext): Promise<void>;
   setMfaSecret(userId: string, encryptedSecret: string, recoveryHashes: string[], enable: boolean, tx?: TransactionContext): Promise<void>;
   updateLastLogin(userId: string, tx?: TransactionContext): Promise<void>;

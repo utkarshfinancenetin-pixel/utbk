@@ -782,9 +782,21 @@ export function IdentityService(
     };
   },
 
-    async updateMe(actor: AuthActorContext, patch: { fullName?: string; preferredLanguage?: string }, requestId: string): Promise<AuthUserDto> {
+    async updateMe(actor: AuthActorContext, patch: { fullName?: string; preferredLanguage?: string; phone?: string }, requestId: string): Promise<AuthUserDto> {
+    const cleanPatch: { fullName?: string; preferredLanguage?: string; phone?: string } = { ...patch };
+    if (patch.phone !== undefined) {
+      const digits = patch.phone.replace(/\D/g, '').slice(-10);
+      if (!/^[6-9]\d{9}$/.test(digits)) {
+        throw BadInputError('Please enter a valid 10-digit Indian mobile number.');
+      }
+      const existingByPhone = await repo.findUserByContact('MOBILE', `+91${digits}`);
+      if (existingByPhone && existingByPhone.id !== actor.userId) {
+        throw ConflictError('This mobile number is already registered with another account.');
+      }
+      cleanPatch.phone = `+91${digits}`;
+    }
     await uow.runInTransaction(async (tx) => {
-      await repo.updateUserProfile(actor.userId, patch, tx);
+      await repo.updateUserProfile(actor.userId, cleanPatch, tx);
       await audit.record(
         {
           actorUserId: actor.userId,
@@ -793,7 +805,7 @@ export function IdentityService(
           entityType: 'User',
           entityId: actor.userId,
           requestId,
-          diffSummary: patch,
+          diffSummary: cleanPatch,
           outcome: 'SUCCESS',
         },
         tx
