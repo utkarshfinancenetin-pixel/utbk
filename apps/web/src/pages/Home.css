@@ -92,7 +92,7 @@
   height: auto;
   border-radius: var(--border-radius-lg);
   object-fit: cover;
-  border: 1px solid #D9E3EB;
+  border: none;
   box-shadow: none;
 }
 
