@@ -11,6 +11,10 @@ export interface PrintableDocumentSlipProps {
   applicantName: string;
   fields: Array<{ label: string; value: string }>;
   disclaimer: string;
+  downloadUrl?: string;
+  downloadLabel?: string;
+  onDownloadFilledPdf?: () => void;
+  downloadLoading?: boolean;
 }
 
 /**
@@ -27,6 +31,10 @@ export function PrintableDocumentSlip({
   applicantName,
   fields,
   disclaimer,
+  downloadUrl,
+  downloadLabel,
+  onDownloadFilledPdf,
+  downloadLoading,
 }: PrintableDocumentSlipProps) {
   const badgeText =
     documentKind === 'VERIFIED_RECEIPT'
@@ -101,7 +109,27 @@ export function PrintableDocumentSlip({
         <span>{disclaimer}</span>
       </div>
 
-      <div className="uf-no-print" style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end' }}>
+      <div className="uf-no-print" style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', flexWrap: 'wrap' }}>
+        {onDownloadFilledPdf && (
+          <button
+            type="button"
+            disabled={downloadLoading}
+            onClick={onDownloadFilledPdf}
+            className="btn btn-primary btn-sm"
+          >
+            {downloadLoading ? 'Preparing PDF...' : downloadLabel || 'Download Filled Form (PDF)'}
+          </button>
+        )}
+        {downloadUrl && !onDownloadFilledPdf && (
+          <a
+            href={downloadUrl}
+            download
+            className="btn btn-primary btn-sm"
+            style={{ textDecoration: 'none' }}
+          >
+            {downloadLabel || 'Download Form (PDF)'}
+          </a>
+        )}
         <button type="button" onClick={() => window.print()} className="btn btn-outline btn-sm">
           <Printer size={15} /> Print / Save PDF
         </button>

@@ -2011,6 +2011,9 @@ export function CustomerApplicationTrackPage() {
           { label: 'Payment Due', value: '₹0 (No intermediary fee)' },
         ]}
         disclaimer="This is an application submission acknowledgement, NOT a loan sanction or approval letter. Final credit decisions are issued solely by authorized lending partners."
+        onDownloadFilledPdf={() => void handleTrackPdfPreview()}
+        downloadLabel="Download Filled Form (PDF)"
+        downloadLoading={trackPdfLoading}
       />
 
       {managerComments.length > 0 && (
