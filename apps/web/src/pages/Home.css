@@ -93,7 +93,7 @@
   border-radius: var(--border-radius-lg);
   object-fit: cover;
   border: 1px solid #D9E3EB;
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
 }
 
 /* Floating Badges disabled cleanly for uncluttered banking visual clarity */
@@ -149,7 +149,7 @@
 .calc-banner {
   background: #ffffff;
   border-top: 4px solid #F37022;
-  box-shadow: 0 6px 18px rgba(10, 56, 113, 0.08);
+  box-shadow: none;
 }
 
 .calc-banner-header {
@@ -211,7 +211,7 @@
   text-align: center;
   background: white;
   border-left: 4px solid #F37022;
-  box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+  box-shadow: none;
   border-radius: 8px;
 }
 
@@ -485,7 +485,7 @@
   border-radius: 12px;
   padding: 1rem 1.75rem;
   margin-top: 1.25rem;
-  box-shadow: 0 4px 14px rgba(10, 56, 113, 0.06);
+  box-shadow: none;
 }
 
 .rating-score-block {
