@@ -1360,8 +1360,11 @@
   .uf-auth-screen,
   .uf-auth-screen.uf-auth-customer,
   .uf-auth-screen.uf-auth-admin {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    max-width: 100%;
     min-height: 100dvh;
+    overflow-x: hidden;
   }
 
   .uf-auth-hero {
@@ -1371,18 +1374,57 @@
   .uf-auth-panel {
     min-height: 100dvh;
     width: 100%;
-    padding: 20px 16px;
+    max-width: 100%;
+    min-width: 0;
+    padding: 16px;
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    align-items: center;
+    justify-content: space-between;
+    align-items: stretch;
+    box-sizing: border-box;
+    overflow-x: hidden;
+  }
+
+  .uf-auth-panel-top,
+  .uf-auth-panel-footer {
+    width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 8px;
     box-sizing: border-box;
   }
 
-  .uf-auth-card {
+  .uf-auth-panel-body {
+    width: 100%;
+    min-width: 0;
+    padding: 16px 0;
+    box-sizing: border-box;
+  }
+
+  .uf-auth-form-shell {
     width: 100%;
     max-width: 440px;
-    padding: 24px 18px;
+    min-width: 0;
+    margin: 0 auto;
+    box-sizing: border-box;
+  }
+
+  .uf-auth-card,
+  .uf-auth-staff .uf-auth-form-shell .uf-auth-card,
+  .uf-auth-admin .uf-auth-form-shell .uf-auth-card,
+  .uf-auth-customer .uf-auth-form-shell .uf-auth-card {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 20px 16px !important;
+    box-sizing: border-box;
+  }
+
+  .uf-auth-card input,
+  .uf-auth-card select,
+  .uf-auth-card textarea,
+  .uf-auth-card button {
+    max-width: 100%;
     box-sizing: border-box;
   }
 }
