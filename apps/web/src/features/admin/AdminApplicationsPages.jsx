@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { generateFilledApplicationPdf } from '../../utils/generateFilledApplicationPdf';
 import {
   ArrowLeft,
   ExternalLink,
   Eye,
   FileCheck2,
+  FileText,
   Lock,
   MessageSquarePlus,
   ShieldCheck,
@@ -12,6 +14,7 @@ import {
 } from 'lucide-react';
 import { formatInrFromPaise, formatIstDateTime } from '@utkarsh/contracts';
 import {
+  AccessibleModal,
   ActivityTimeline,
   ApplicationStatusTracker,
   DataTable,
@@ -258,6 +261,8 @@ export function AdminApplicationReviewPage() {
   const [actionSuccess, setActionSuccess] = useState('');
   const [docNotice, setDocNotice] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [pdfUrl, setPdfUrl] = useState('');
+  const [pdfLoading, setPdfLoading] = useState(false);
 
   if (isLoading) return <LoadingSkeleton variant="detail" rows={5} />;
   if (isError || !app) {
@@ -375,6 +380,39 @@ export function AdminApplicationReviewPage() {
         actions={
           <>
             <StatusBadge status={app.status} />
+            <button
+              type="button"
+              disabled={pdfLoading}
+              className="btn btn-primary btn-sm"
+              onClick={async () => {
+                setPdfLoading(true);
+                setErrorMsg('');
+                try {
+                  const payloads = {};
+                  for (const s of steps) payloads[s.stepKey] = s.payload || {};
+                  const sigDoc = documents.find(
+                    (d) =>
+                      d.requirementCode === 'APPLICANT_SIGNATURE' &&
+                      ['UPLOADED', 'VERIFIED', 'AVAILABLE_FOR_REVIEW'].includes(d.status)
+                  );
+                  const sigUrl = sigDoc ? `/api/v1/admin/documents/${sigDoc.id}/download` : '';
+                  const blobUrl = await generateFilledApplicationPdf({
+                    application: app,
+                    stepPayloads: payloads,
+                    bankDetails: payloads.bank_details || null,
+                    signatureDataUrl: sigUrl,
+                  });
+                  if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+                  setPdfUrl(blobUrl);
+                } catch (err) {
+                  setErrorMsg(err?.message || 'Unable to generate filled PDF.');
+                } finally {
+                  setPdfLoading(false);
+                }
+              }}
+            >
+              <FileText size={14} /> {pdfLoading ? 'Generating...' : 'Filled PDF'}
+            </button>
             <Link to="/admin/applications" className="btn btn-outline btn-sm">
               <ArrowLeft size={14} /> Applications Queue
             </Link>
@@ -989,6 +1027,33 @@ export function AdminApplicationReviewPage() {
         <ShieldCheck size={16} style={{ display: 'inline', verticalAlign: 'text-bottom', marginRight: 6 }} />
         Approval recorded only on lender confirmation. | No guaranteed approval. | No mandatory processing fee.
       </div>
+      <AccessibleModal
+        isOpen={Boolean(pdfUrl)}
+        title={`Filled Loan Application — ${app.referenceCode}`}
+        onClose={() => {
+          if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+          setPdfUrl('');
+        }}
+        size="lg"
+      >
+        <div style={{ display: 'grid', gap: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <a href={pdfUrl} target="_blank" rel="noopener noreferrer" className="btn btn-outline btn-sm" style={{ textDecoration: 'none' }}>
+              <ExternalLink size={13} /> Open Full Tab
+            </a>
+            <a href={pdfUrl} download={`Utkarsh_Loan_Application_${app.referenceCode}.pdf`} className="btn btn-secondary btn-sm" style={{ textDecoration: 'none' }}>
+              Download PDF
+            </a>
+          </div>
+          {pdfUrl && (
+            <iframe
+              title="Filled Loan Application PDF"
+              src={pdfUrl}
+              style={{ width: '100%', height: '68vh', border: '1px solid var(--uf-border)', borderRadius: 8 }}
+            />
+          )}
+        </div>
+      </AccessibleModal>
     </div>
   );
 }

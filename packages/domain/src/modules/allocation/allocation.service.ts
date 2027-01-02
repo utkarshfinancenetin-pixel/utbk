@@ -19,7 +19,8 @@ import type {
 export function isStaffEligibleForLead(
   staff: StaffCandidateSlot,
   lead: { productSlug: string | null; stateCode: string | null },
-  skipUnavailable: boolean
+  skipUnavailable: boolean,
+  ignoreDailyQuota = false
 ): { eligible: boolean; reason?: string } {
   if (skipUnavailable && staff.availability !== 'AVAILABLE') {
     return { eligible: false, reason: `Availability is ${staff.availability}` };
@@ -43,10 +44,10 @@ export function isStaffEligibleForLead(
   ) {
     return { eligible: false, reason: `Product ${lead.productSlug} outside scope` };
   }
-  if (staff.assignedTodayCount >= staff.dailyQuota) {
+  if (!ignoreDailyQuota && staff.dailyQuota > 0 && staff.assignedTodayCount >= staff.dailyQuota) {
     return { eligible: false, reason: 'Daily quota exhausted' };
   }
-  if (staff.activeOpenCount >= staff.maxActiveBacklog) {
+  if (!ignoreDailyQuota && staff.activeOpenCount >= staff.maxActiveBacklog) {
     return { eligible: false, reason: 'Active backlog cap reached' };
   }
   return { eligible: true };
@@ -133,7 +134,11 @@ export function AllocationService(
     }
 
     const slots = await repo.ensureAndLockStaffCapacities(localDate, tx);
-    const eligible = slots.filter((s) => isStaffEligibleForLead(s, lead, policy.skipUnavailableStaff).eligible);
+    let eligible = slots.filter((s) => isStaffEligibleForLead(s, lead, policy.skipUnavailableStaff).eligible);
+    // Soft quota fallback: if 500+ leads arrive and everyone hits daily quota, keep distributing 1-by-1 evenly
+    if (eligible.length === 0) {
+      eligible = slots.filter((s) => isStaffEligibleForLead(s, lead, policy.skipUnavailableStaff, true).eligible);
+    }
     const chosen = pickNextStaffByStrategy(eligible, policy.strategy, policy.roundRobinCursorStaffId, lead.id);
 
     if (!chosen) {
@@ -409,7 +414,11 @@ export function AllocationService(
           continue;
         }
 
-        const eligible = slots.filter((s) => isStaffEligibleForLead(s, lockedLead, policy.skipUnavailableStaff).eligible);
+        let eligible = slots.filter((s) => isStaffEligibleForLead(s, lockedLead, policy.skipUnavailableStaff).eligible);
+        // Soft quota fallback so bulk 500+ lead bursts keep assigning 1-by-1 to all active staff
+        if (eligible.length === 0) {
+          eligible = slots.filter((s) => isStaffEligibleForLead(s, lockedLead, policy.skipUnavailableStaff, true).eligible);
+        }
         const chosen = pickNextStaffByStrategy(eligible, policy.strategy, cursor, lockedLead.id);
 
         if (!chosen) {

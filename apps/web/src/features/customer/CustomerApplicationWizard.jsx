@@ -2,12 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { City, State } from 'country-state-city';
 import { SearchableSelect } from '../../components/SearchableSelect';
+import { generateFilledApplicationPdf } from '../../utils/generateFilledApplicationPdf';
 import {
   ArrowLeft,
   CheckCircle2,
   Clock,
   ExternalLink,
   FilePlus2,
+  FileText,
   MapPin,
   Save,
   Send,
@@ -16,6 +18,7 @@ import {
 } from 'lucide-react';
 import { formatInrFromPaise, formatIstDateTime } from '@utkarsh/contracts';
 import {
+  AccessibleModal,
   ActivityTimeline,
   ApplicationStatusTracker,
   ConfirmationDialog,
@@ -72,8 +75,9 @@ const WIZARD_DOC_SLOTS = [
   { key: 'PAN_CARD', category: 'KYC', title: 'PAN Card', required: true, hint: 'Clear PDF/JPG/PNG copy of PAN card' },
   { key: 'AADHAAR_CARD', category: 'KYC', title: 'Aadhaar Card', required: true, hint: 'Front & back copy (PDF/JPG/PNG)' },
   { key: 'BANK_STATEMENT', category: 'BANKING', title: 'Bank Statement (6–12 Months)', required: true, hint: 'Primary bank account statement (PDF)' },
-  { key: 'INCOME_PROOF', category: 'INCOME', title: 'Income Proof', required: false, hint: 'Salary slips, Form 16, or latest ITR' },
+  { key: 'INCOME_PROOF', category: 'INCOME', title: 'Income Proof — 3 Year ITR', required: false, hint: 'Latest 3 years ITR, salary slips, or Form 16 (Optional)' },
   { key: 'BUSINESS_PROOF', category: 'BUSINESS', title: 'Business / Udyam / GST Proof', required: false, hint: 'Udyam, GST registration, or shop license' },
+  { key: 'APPLICANT_SIGNATURE', category: 'KYC', title: 'Applicant Handwritten Signature', required: false, hint: 'Sign on white paper & upload (PNG/JPG) — attached on your PDF form' },
 ];
 
 const WIZARD_MAX_DOC_BYTES = 5 * 1024 * 1024;
@@ -317,6 +321,34 @@ export function CustomerApplicationWizardPage() {
   const [docUploadingKey, setDocUploadingKey] = useState('');
   const [docNotice, setDocNotice] = useState('');
   const [docError, setDocError] = useState('');
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState('');
+  const [pdfGenerating, setPdfGenerating] = useState(false);
+
+  const handleOpenPdfPreview = async () => {
+    if (!app) return;
+    setPdfGenerating(true);
+    setSaveError('');
+    try {
+      const sigDoc = docByCode.get('APPLICANT_SIGNATURE');
+      const sigUrl =
+        sigDoc && ['UPLOADED', 'VERIFIED', 'AVAILABLE_FOR_REVIEW'].includes(sigDoc.status)
+          ? `/api/v1/customer/applications/${app.id}/documents/${sigDoc.id}/download`
+          : '';
+      const bankStep = (app.steps ?? []).find((s) => s.stepKey === 'bank_details');
+      const blobUrl = await generateFilledApplicationPdf({
+        application: app,
+        stepPayloads,
+        bankDetails: bankStep?.payload || null,
+        signatureDataUrl: sigUrl,
+      });
+      if (pdfPreviewUrl) URL.revokeObjectURL(pdfPreviewUrl);
+      setPdfPreviewUrl(blobUrl);
+    } catch (err) {
+      setSaveError(err?.message || 'Unable to generate PDF preview.');
+    } finally {
+      setPdfGenerating(false);
+    }
+  };
 
   const serverDocs = docsRes?.data?.documents || [];
   const docByCode = useMemo(
@@ -1298,15 +1330,25 @@ export function CustomerApplicationWizardPage() {
                   gap: 12,
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                   <h3 style={{ margin: 0, fontSize: 15, color: 'var(--uf-navy)' }}>Application Review Summary</h3>
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    onClick={() => navigate(`/customer/applications/${app.id}/edit/1`)}
-                  >
-                    {isSubmitted ? 'View Details' : 'Edit Details'}
-                  </button>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      disabled={pdfGenerating}
+                      className="btn btn-primary btn-sm"
+                      onClick={() => void handleOpenPdfPreview()}
+                    >
+                      <FileText size={14} /> {pdfGenerating ? 'Preparing PDF...' : 'Preview Filled Application (PDF)'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => navigate(`/customer/applications/${app.id}/edit/1`)}
+                    >
+                      {isSubmitted ? 'View Details' : 'Edit Details'}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid md-grid-2 gap-3" style={{ fontSize: 13.5 }}>
@@ -1455,6 +1497,50 @@ export function CustomerApplicationWizardPage() {
           )}
         </div>
       </div>
+
+      <AccessibleModal
+        isOpen={Boolean(pdfPreviewUrl)}
+        title="Filled Loan Application Form Preview (PDF)"
+        onClose={() => {
+          if (pdfPreviewUrl) URL.revokeObjectURL(pdfPreviewUrl);
+          setPdfPreviewUrl('');
+        }}
+        size="lg"
+      >
+        <div style={{ display: 'grid', gap: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <span style={{ fontSize: 13, color: 'var(--uf-muted)' }}>
+              Please verify your filled details &amp; signature before final submission.
+            </span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <a
+                href={pdfPreviewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-outline btn-sm"
+                style={{ textDecoration: 'none' }}
+              >
+                <ExternalLink size={13} /> Open Full Tab
+              </a>
+              <a
+                href={pdfPreviewUrl}
+                download={`Utkarsh_Loan_Application_${app.referenceCode}.pdf`}
+                className="btn btn-secondary btn-sm"
+                style={{ textDecoration: 'none' }}
+              >
+                Download PDF
+              </a>
+            </div>
+          </div>
+          {pdfPreviewUrl && (
+            <iframe
+              title="Filled Loan Application PDF"
+              src={pdfPreviewUrl}
+              style={{ width: '100%', height: '68vh', border: '1px solid var(--uf-border)', borderRadius: 8 }}
+            />
+          )}
+        </div>
+      </AccessibleModal>
     </div>
   );
 }
@@ -1483,6 +1569,8 @@ export function CustomerApplicationTrackPage() {
   const [bankNotice, setBankNotice] = useState('');
   const [editingBank, setEditingBank] = useState(false);
   const [uploadingProof, setUploadingProof] = useState(false);
+  const [trackPdfUrl, setTrackPdfUrl] = useState('');
+  const [trackPdfLoading, setTrackPdfLoading] = useState(false);
 
   const existingBankStep = (data?.data?.application?.steps ?? []).find((s) => s.stepKey === 'bank_details');
   const savedBank = existingBankStep?.payload || null;
@@ -1599,6 +1687,37 @@ export function CustomerApplicationTrackPage() {
   const statusHistory = app.statusHistory ?? app.timeline ?? [];
   const documents = app.documents ?? [];
   const openRequest = infoRequests.find((r) => r.status === 'OPEN');
+  const managerComments = (app.notes ?? app.internalNotes ?? []).filter(
+    (n) => n.visibility === 'CUSTOMER_SAFE' || n.visibility === 'CUSTOMER'
+  );
+
+  const handleTrackPdfPreview = async () => {
+    setTrackPdfLoading(true);
+    try {
+      const payloads = {};
+      for (const s of app.steps ?? []) {
+        payloads[s.stepKey] = s.payload || {};
+      }
+      const sigDoc = documents.find(
+        (d) =>
+          d.requirementCode === 'APPLICANT_SIGNATURE' &&
+          ['UPLOADED', 'VERIFIED', 'AVAILABLE_FOR_REVIEW'].includes(d.status)
+      );
+      const sigUrl = sigDoc
+        ? `/api/v1/customer/applications/${app.id}/documents/${sigDoc.id}/download`
+        : '';
+      const blobUrl = await generateFilledApplicationPdf({
+        application: app,
+        stepPayloads: payloads,
+        bankDetails: payloads.bank_details || null,
+        signatureDataUrl: sigUrl,
+      });
+      if (trackPdfUrl) URL.revokeObjectURL(trackPdfUrl);
+      setTrackPdfUrl(blobUrl);
+    } finally {
+      setTrackPdfLoading(false);
+    }
+  };
 
   return (
     <div style={{ display: 'grid', gap: 18 }}>
@@ -1609,6 +1728,14 @@ export function CustomerApplicationTrackPage() {
           actions={
             <>
               <StatusBadge status={app.status} label={app.displayInfo?.label} />
+              <button
+                type="button"
+                disabled={trackPdfLoading}
+                className="btn btn-primary btn-sm"
+                onClick={() => void handleTrackPdfPreview()}
+              >
+                <FileText size={14} /> {trackPdfLoading ? 'Preparing...' : 'Filled PDF'}
+              </button>
               <Link to="/customer/support" className="btn btn-outline btn-sm">
                 Support Desk
               </Link>
@@ -1886,6 +2013,36 @@ export function CustomerApplicationTrackPage() {
         disclaimer="This is an application submission acknowledgement, NOT a loan sanction or approval letter. Final credit decisions are issued solely by authorized lending partners."
       />
 
+      {managerComments.length > 0 && (
+        <div
+          className="uf-card uf-no-print"
+          style={{ borderLeft: '4px solid var(--uf-blue, #104d78)', display: 'grid', gap: 10 }}
+        >
+          <h3 style={{ margin: 0, fontSize: 16, color: 'var(--uf-navy)' }}>
+            Messages from Our Manager
+          </h3>
+          <div style={{ display: 'grid', gap: 8 }}>
+            {managerComments.map((c) => (
+              <div
+                key={c.id}
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 8,
+                  background: '#f1f6fb',
+                  fontSize: 13.5,
+                  color: '#0f172a',
+                }}
+              >
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--uf-blue, #104d78)', marginBottom: 3 }}>
+                  {c.authorName || 'Manager'} &bull; {formatIstDateTime(c.createdAt)}
+                </div>
+                <div>{c.body}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {openRequest && (
         <div className="uf-card uf-no-print" style={{ borderLeft: '4px solid var(--uf-orange)', display: 'grid', gap: 10 }}>
           <h3 style={{ margin: 0, fontSize: 16, color: 'var(--uf-navy)' }}>
@@ -1986,6 +2143,34 @@ export function CustomerApplicationTrackPage() {
           />
         </FormField>
       </ConfirmationDialog>
+
+      <AccessibleModal
+        isOpen={Boolean(trackPdfUrl)}
+        title="Filled Loan Application Form (PDF)"
+        onClose={() => {
+          if (trackPdfUrl) URL.revokeObjectURL(trackPdfUrl);
+          setTrackPdfUrl('');
+        }}
+        size="lg"
+      >
+        <div style={{ display: 'grid', gap: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <a href={trackPdfUrl} target="_blank" rel="noopener noreferrer" className="btn btn-outline btn-sm" style={{ textDecoration: 'none' }}>
+              <ExternalLink size={13} /> Open Full Tab
+            </a>
+            <a href={trackPdfUrl} download={`Utkarsh_Loan_Application_${app.referenceCode}.pdf`} className="btn btn-secondary btn-sm" style={{ textDecoration: 'none' }}>
+              Download PDF
+            </a>
+          </div>
+          {trackPdfUrl && (
+            <iframe
+              title="Filled Loan Application PDF"
+              src={trackPdfUrl}
+              style={{ width: '100%', height: '68vh', border: '1px solid var(--uf-border)', borderRadius: 8 }}
+            />
+          )}
+        </div>
+      </AccessibleModal>
     </div>
   );
 }

@@ -201,7 +201,7 @@ export function PrismaAllocationRepository(prisma: PrismaClient): AllocationRepo
           availability: s.availability,
           dailyQuota: s.dailyQuota,
           assignedTodayCount: assignedToday,
-          maxActiveBacklog: 50,
+          maxActiveBacklog: 10000,
           activeOpenCount,
           regionScopes: s.regionScopes,
           productScopes: s.productScopes,

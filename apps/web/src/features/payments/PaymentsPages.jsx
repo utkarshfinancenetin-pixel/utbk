@@ -150,8 +150,9 @@ const CUSTOMER_DOC_SLOTS = [
   { key: 'PAN_CARD', category: 'KYC', title: 'PAN Card', required: true, hint: 'Clear photo or PDF of your Permanent Account Number card' },
   { key: 'AADHAAR_CARD', category: 'KYC', title: 'Aadhaar Card', required: true, hint: 'Front & back copy (PDF/JPG/PNG) for identity & address check' },
   { key: 'BANK_STATEMENT', category: 'BANKING', title: 'Bank Statement (6–12 Months)', required: true, hint: 'Primary bank account statement in PDF format' },
-  { key: 'INCOME_PROOF', category: 'INCOME', title: 'Income Proof', required: false, hint: 'Salary slips, Form 16, or latest ITR acknowledgement' },
+  { key: 'INCOME_PROOF', category: 'INCOME', title: 'Income Proof — 3 Year ITR', required: false, hint: 'Latest 3 years ITR acknowledgement, salary slips, or Form 16 (Optional)' },
   { key: 'BUSINESS_PROOF', category: 'BUSINESS', title: 'Business / Udyam / GST Proof', required: false, hint: 'Udyam certificate, GST registration, or shop license (if applicable)' },
+  { key: 'APPLICANT_SIGNATURE', category: 'KYC', title: 'Applicant Handwritten Signature', required: false, hint: 'Sign on plain white paper & upload photo (PNG/JPG) — attached directly on your PDF form' },
 ];
 
 const MAX_DOC_BYTES = 5 * 1024 * 1024;
